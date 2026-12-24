@@ -10,7 +10,7 @@ async function connect(): Promise<Query> {
   const url = process.env.DATABASE_URL;
   if (url) {
     const { default: pg } = await import('pg');
-    const pool = new pg.Pool({ connectionString: url, max: 5 });
+    const pool = new pg.Pool({ connectionString: url, max: Number(process.env.PG_POOL ?? 5) });
     return (sql, params) => pool.query(sql, params);
   }
   if (process.env.VERCEL) throw new Error('DATABASE_URL is not set');

@@ -5,7 +5,7 @@ import http from 'node:http';
 const SLOTS = ['morning', 'afternoon', 'evening'];
 const DAY = 864e5;
 
-export async function startFakeTms({ now = () => new Date(), limit = 30 } = {}) {
+export async function startFakeTms({ now = () => new Date(), limit = 30, port = 0 } = {}) {
   const ships = new Map(), idem = new Map(), hits = [];
   const faults = []; // queue of 'error' (500, nothing written), 'lost' (written, then 500), 'drop' (written, socket closed)
   const stats = { calls: 0, writes: [] };
@@ -56,6 +56,12 @@ export async function startFakeTms({ now = () => new Date(), limit = 30 } = {}) 
   function route(method, url, body, key) {
     const p = url.pathname.split('/').filter(Boolean);
     if (p[1] === 'pincodes') return { status: 200, body: pin(p[2]) };
+    if (p[1] === 'sandbox') {
+      const n = 1000 + ships.size;
+      const s = add({ ndr_id: `NDRS${n}`, awb: `DLVS${n}`, brand: 'Wakefit', reason_code: body.reason_code, courier_remark: 'Phone switched off, no answer at door', attempt_no: 1, attempted_at: now().toISOString(),
+        payment_mode: 'COD', cod_amount: 399, customer: { name: body.customer_name, phone: '9000000000', preferred_language: body.language }, address: { line1: '1, Test Lane', city: 'Mumbai', pincode: '400013' }, items: [{ sku: 'S', name: 'Kurta', qty: 1 }] });
+      return { status: 201, body: s.ndr };
+    }
     if (p[1] === 'ndr') {
       const awb = url.searchParams.get('awb'), per = Number(url.searchParams.get('per_page') ?? 50), page = Number(url.searchParams.get('page') ?? 1);
       const all = [...ships.values()].filter((s) => !awb || s.ndr.awb === awb).map((s) => ({ ...s.ndr, status: 'open' }));
@@ -86,6 +92,6 @@ export async function startFakeTms({ now = () => new Date(), limit = 30 } = {}) 
     if (fault === 'drop') return req.socket.destroy();
     send(r.status, r.body);
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise((r) => server.listen(port, '127.0.0.1', r));
   return { url: `http://127.0.0.1:${server.address().port}`, add, ships, faults, stats, close: () => server.close() };
 }

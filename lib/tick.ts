@@ -50,8 +50,9 @@ async function syncNdrs(tenantId: string, from: number, end: number) {
   let pages = 0;
   try {
     if (from > 0) {
-      for (let page = from; Date.now() < end - 8_000; pages++) {
+      for (let page = from; Date.now() < end - 8_000; ) {
         const res = await tms.ndrPage(page);
+        pages++;
         await saveShipments(tenantId, res.data);
         page = res.next_page ?? 0;
         await q('update tenants set sync_page = $2, synced_at = now() where id = $1', [tenantId, page]);
@@ -91,7 +92,7 @@ async function contactFresh(tenantId: string, end: number) {
 /** Silence: exactly one reminder, then a person takes over. Pass an id and shorter waits for the public demo. */
 export async function followUp(onlyId: string | null = null, remindMin = REMIND_AFTER_MIN, handMin = HAND_OVER_AFTER_MIN) {
   const waiting = `stage in ('open', 'confirm', 'done') and state->>'ask' is not null and control = 'bot' and last_bot_at > coalesce(last_customer_at, 'epoch')
-    and ($1::text is null or id = $1) and source in ('live', 'try')`;
+    and ($1::text is null or id = $1) and (source in ('live', 'try') or id = $1)`;
   const remind = await q(`update conversations set reminders = 1 where ${waiting} and reminders = 0 and last_bot_at < now() - $2 * interval '1 minute' returning id, tenant_id, awb, language`, [onlyId, remindMin]);
   for (const c of remind) {
     const s = (await one('select brand from shipments where tenant_id = $1 and awb = $2', [c.tenant_id, c.awb]))!;

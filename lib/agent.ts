@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { readWithAi } from './ai.ts';
-import { formatDay, type Lang } from './clock.ts';
+import { SLOTS, checkSlot, formatDay, isDate, type Lang } from './clock.ts';
 import { hash } from './crypto.ts';
 import { one, q, type Row } from './db.ts';
 import { afterWrite, decide, handover, newState, openingFor, type Decision, type Say, type State } from './decide.ts';
 import { findAddress, mask, type AddressParts } from './privacy.ts';
-import { PAYMENT_NAME, SLOT_NAME, render } from './replies.ts';
+import { PAYMENT_NAME, SLOT_NAME, breaksPromiseRule, render } from './replies.ts';
 import { isStop, plainAnswer, readWithRules, type Reading } from './rules.ts';
 import { Tms, TmsUnavailable, type ShipmentView } from './tms.ts';
 import { logEvent, writeOnce, type Action } from './writes.ts';
@@ -214,4 +214,53 @@ export async function announceSettled(conversationId: string, action: Action) {
   await finishTurn(c, d, c.language);
   await q('update conversations set human_reason = null where id = $1', [c.id]);
   await addMessage(c.id, 'bot', speak(s, c.language, d.state, d.say));
+}
+
+/** Everything a person on the desk can do. Bookings go through the same write-once path as the bot. */
+export async function deskAction(id: string, input: { type: string; text?: string; date?: string; slot?: string }): Promise<{ error?: string }> {
+  const c = await lock(id);
+  if (!c) return { error: 'Conversation not found' };
+  try {
+    const s = (await one('select * from shipments where tenant_id = $1 and awb = $2', [c.tenant_id, c.awb]))!;
+    const state = c.state as State;
+    if (input.type === 'takeover') {
+      await q("update conversations set control = 'human' where id = $1", [id]);
+      await logEvent(c.tenant_id, c.awb, 'takeover', 'A person took over. The bot is paused');
+      return {};
+    }
+    if (input.type === 'handback') {
+      if (state.stage === 'ops') Object.assign(state, state.done.length ? { stage: 'done', ask: null } : { stage: 'open', ask: 'choice' });
+      await q("update conversations set control = 'bot', human_reason = null, state = $2::jsonb, stage = $3 where id = $1", [id, JSON.stringify(state), state.stage]);
+      await logEvent(c.tenant_id, c.awb, 'handback', 'Handed back to the bot');
+      return {};
+    }
+    if (c.control !== 'human') return { error: 'Take over the conversation first' };
+    if (state.stage === 'stopped') return { error: 'This customer said STOP. We must not message them again.' };
+    if (input.type === 'send') {
+      const text = input.text?.trim().slice(0, 1000);
+      if (!text) return { error: 'Write a message first' };
+      if (breaksPromiseRule(text)) return { error: 'This reads like a promise of a discount, refund or free delivery. We cannot promise those. Please reword it.' };
+      await addMessage(id, 'ops', text);
+      await logEvent(c.tenant_id, c.awb, 'desk_message', 'Desk replied');
+      return {};
+    }
+    let action: Action, body: Record<string, unknown>;
+    if (input.type === 'book') {
+      const slot = SLOTS.find((x) => x === input.slot);
+      if (!slot || !isDate(input.date)) return { error: 'Choose a day and a time' };
+      const check = checkSlot(input.date, slot);
+      if (!check.ok) return { error: check.why === 'sunday' ? 'No deliveries on Sunday' : check.why === 'past' ? 'That time has passed' : 'Only up to 3 days ahead' };
+      [action, body] = ['reattempt', { date: input.date, slot }];
+    } else if (input.type === 'return') [action, body] = ['rto', { reason: 'Confirmed by the desk' }];
+    else return { error: 'Unknown action' };
+
+    const result = await writeOnce(s as any, action, body, id);
+    if (!result.ok) return { error: result.why === 'conflict' ? 'This parcel already has a booking or a return. A second one would send two couriers.' : result.why === 'pending' ? 'The TMS is not answering. We will keep trying with the same key.' : `The TMS refused: ${result.code}` };
+    const d = afterWrite({ ...state, draft: { action, ...body } as State['draft'] }, action);
+    await finishTurn(c, d, c.language);
+    await addMessage(id, 'ops', speak(s, c.language, d.state, d.say));
+    return {};
+  } finally {
+    await q('update conversations set busy_until = null where id = $1', [id]);
+  }
 }
