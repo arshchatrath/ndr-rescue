@@ -30,7 +30,7 @@ export default async function Metrics({ searchParams }: { searchParams: Promise<
           <div><dt>AI cost per rescue</dt><dd>{cost == null ? 'No data' : `Rs ${cost.toFixed(2)}`}<small>Target: under Rs 10</small></dd></div>
           <div><dt>Contacted within 30 min</dt><dd>{pct(t.in_30, t.live)}<small>Live shipments only, {t.in_30} of {t.live}</small></dd></div>
         </dl>
-        <p className="small muted" style={{ maxWidth: '80ch' }}>Rescued means a new slot, a corrected address or online payment is saved in the TMS and the parcel is not being returned. The sandbox never reports a completed delivery, so this is not yet a delivery rate. AI cost uses Rs {INR_PER_USD} to the dollar and leaves out WhatsApp fees.{pick === 'sim' || !pick ? ' Simulated chats replay sample customers against a local copy of the TMS, so their timings are not real.' : ''}</p>
+        <p className="small muted" style={{ maxWidth: '80ch' }}>Rescued means a new slot, a corrected address or online payment is saved in the TMS and the parcel is not being returned. The sandbox never reports a completed delivery, so this is not yet a delivery rate. AI cost uses Rs {INR_PER_USD} to the dollar and leaves out WhatsApp fees.{pick === 'sim' || !pick ? ' Simulated chats play our own test messages with invented customers against a local copy of the TMS, so their timings are not real.' : ''}</p>
       </section></div>
       <div className="split" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))' }}>{table('By reason', byReason, REASONS)}{table('By brand', byBrand)}</div>
     </main>
