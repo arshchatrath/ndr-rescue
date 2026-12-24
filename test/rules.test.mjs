@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const { checkSlot, clock } = await import('../lib/clock.ts');
+const { isStop, findDate } = await import('../lib/rules.ts');
+const { REPLIES, breaksPromiseRule } = await import('../lib/replies.ts');
+const { decide, newState } = await import('../lib/decide.ts');
+const at = (iso) => (clock.now = () => new Date(iso));
+
+test('delivery days follow the client rules, in India time', () => {
+  at('2026-12-25T19:00:00Z'); // already Saturday 26 Dec, 00:30 in India
+  assert.equal(findDate('tomorrow'), '2026-12-27');
+  assert.deepEqual(checkSlot('2026-12-27', 'evening'), { ok: false, why: 'sunday', suggest: { date: '2026-12-28', slot: 'evening' } });
+  assert.equal(checkSlot('2026-12-29', 'morning').ok, true);
+  assert.deepEqual(checkSlot('2026-12-31', 'morning'), { ok: false, why: 'too_far', suggest: { date: '2026-12-29', slot: 'morning' } });
+  at('2026-12-24T12:00:00Z'); // Thursday, 17:30 in India
+  assert.equal(checkSlot('2026-12-24', 'evening').why, 'past');
+  assert.equal(checkSlot('2026-12-27', 'evening').suggest.date, '2026-12-26'); // Sunday is the last day allowed, so go back
+  at('2026-12-30T05:00:00Z');
+  assert.equal(findDate('2 jan'), '2027-01-02');
+});
+
+test('STOP is an opt-out, anger is not', () => {
+  for (const t of ['STOP', 'stop.', 'Please stop', 'stop messaging me', "don't message me again", 'message mat karo', 'ab message bhejna band karo', 'मुझे मैसेज मत भेजो']) assert.ok(isStop(t), t);
+  for (const t of ['stop wasting my time', 'Pagal ho kya, kitni baar message karoge', "don't stop the delivery", 'stop at the gate and call', 'परेशान मत करो']) assert.ok(!isStop(t), t);
+});
+
+test('no reply the bot can send makes a promise, in any language', () => {
+  for (const [key, langs] of Object.entries(REPLIES)) {
+    assert.deepEqual(Object.keys(langs).sort(), ['en', 'hi', 'hinglish', 'ta'], key);
+    for (const text of Object.values(langs)) {
+      assert.ok(!breaksPromiseRule(text), `${key}: ${text}`);
+      const vars = (t) => [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+      assert.equal(vars(text), vars(langs.en), `${key} uses the same details in every language`);
+    }
+  }
+  assert.ok(breaksPromiseRule('I can give you 10% off'));
+  assert.ok(breaksPromiseRule('आपको छूट मिल जाएगी'));
+  assert.ok(!breaksPromiseRule('Sorry, we cannot offer a discount'));
+});
+
+test('nothing is ever written without a yes', () => {
+  at('2026-12-21T04:30:00Z');
+  const facts = { reason: 'CUSTOMER_NOT_REACHABLE', allowed: ['reattempt', 'address', 'prepaid', 'rto'], address: {}, pincodeOk: null };
+  for (const intent of ['reschedule', 'wants_it', 'prepaid', 'return', 'not_ordered', 'address', 'promise', 'question', 'unclear', 'yes', 'no'])
+    assert.equal(decide(newState(), { intent, language: 'en', date: '2026-12-22', slot: 'evening', asksPromise: false }, facts).write, undefined, intent);
+});
