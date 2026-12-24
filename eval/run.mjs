@@ -1,4 +1,4 @@
-// npm run eval -- <file.jsonl | file.json> [--ai] [--limit N] [--every K] [--min PERCENT] [--out FILE]
+// npm run eval -- <file.jsonl | file.json> [--ai] [--limit N] [--shard 1/4] [--every K] [--min PERCENT] [--out FILE]
 import { readFile, writeFile } from 'node:fs/promises';
 
 const args = process.argv.slice(2);
@@ -13,10 +13,13 @@ let cases = file.endsWith('.jsonl') ? raw.trim().split('\n').map((l) => JSON.par
 const every = Number(flag('--every') ?? 1);
 cases = cases.filter((_, i) => i % every === 0).slice(0, Number(flag('--limit') ?? Infinity));
 
+const [part, parts] = (flag('--shard') ?? '1/1').split('/').map(Number);
+cases = cases.filter((_, i) => i % parts === part - 1);
+
 const lab = await openLab();
 const tally = {}, failures = [];
 const queue = [...cases];
-await Promise.all(Array.from({ length: args.includes('--ai') ? 6 : 1 }, async () => {
+await Promise.all(Array.from({ length: args.includes('--ai') ? Number(flag('--parallel') ?? 6) : 1 }, async () => {
   for (let c; (c = queue.shift()); ) {
     const why = await runCase(lab, c).catch((e) => `crashed: ${e.message}`);
     for (const k of ['all', `language ${c.language}`, `expected ${c.gold.action}`]) {

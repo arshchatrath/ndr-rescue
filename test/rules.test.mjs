@@ -4,6 +4,7 @@ const { checkSlot, clock } = await import('../lib/clock.ts');
 const { isStop, findDate } = await import('../lib/rules.ts');
 const { REPLIES, breaksPromiseRule } = await import('../lib/replies.ts');
 const { decide, newState } = await import('../lib/decide.ts');
+const { findAddress } = await import('../lib/privacy.ts');
 const at = (iso) => (clock.now = () => new Date(iso));
 
 test('delivery days follow the client rules, in India time', () => {
@@ -43,4 +44,21 @@ test('nothing is ever written without a yes', () => {
   const facts = { reason: 'CUSTOMER_NOT_REACHABLE', allowed: ['reattempt', 'address', 'prepaid', 'rto'], address: {}, pincodeOk: null };
   for (const intent of ['reschedule', 'wants_it', 'prepaid', 'return', 'not_ordered', 'address', 'promise', 'question', 'unclear', 'yes', 'no'])
     assert.equal(decide(newState(), { intent, language: 'en', date: '2026-12-22', slot: 'evening', asksPromise: false }, facts).write, undefined, intent);
+});
+
+test('dates: rejected days, counted days and ordinals', () => {
+  at('2026-12-21T04:30:00Z'); // a Monday
+  for (const [text, date] of [
+    ["not tomorrow, come Wednesday", '2026-12-23'], ["Tomorrow doesn't suit me. Thursday, early morning", '2026-12-24'],
+    ['kal nahi, parso', '2026-12-23'], ["I'm travelling tomorrow, come Wednesday", '2026-12-23'],
+    ['in two days', '2026-12-23'], ['दो दिन बाद शाम को', '2026-12-23'], ['Out of station till Wednesday. Thursday evening works', '2026-12-24'], ['the 23rd please', '2026-12-23'],
+    ['tomorrow, no problem', '2026-12-22'], ['3rd floor, MG Road', null], ['tomorrow or Wednesday', null],
+  ]) assert.equal(findDate(text), date, text);
+});
+
+test('an address spoken without commas still splits into street and landmark', () => {
+  const a = findAddress('मकान नंबर 14 गांधीनगर हनुमान मंदिर के पास 226010');
+  assert.deepEqual([a.line1, a.landmark, a.pincode], ['मकान नंबर 14 गांधीनगर', 'हनुमान मंदिर', '226010']);
+  assert.equal(findAddress('budhwar ko 5 baje ke baad aana').line1, undefined);
+  assert.equal(findAddress("there's a petrol pump next to it", 'landmark').landmark, 'petrol pump');
 });

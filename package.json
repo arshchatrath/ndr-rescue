@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --no-warnings --test test/*.test.mjs",
     "eval": "node --experimental-strip-types --no-warnings eval/run.mjs",
+    "eval:voice": "node --experimental-strip-types --no-warnings eval/voice.mjs",
     "simulate": "node --experimental-strip-types --no-warnings scripts/simulate.mjs",
     "db:setup": "node --experimental-strip-types --no-warnings scripts/db-setup.mjs"
   },

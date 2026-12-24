@@ -49,6 +49,8 @@ export async function runCase(lab, c) {
       return only('reattempt') && w[0].body.date === date && w[0].body.slot === g.slot ? null : `wanted ${date} ${g.slot}, wrote ${wrote}`;
     }
     case 'address_update':
+      // Speech comes back in either script and without commas, so we check the house number, the pincode and that a landmark was kept.
+      if (c.said) return only('address') && same(w[0].body.pincode, g.pincode) && same(w[0].body.line1.match(/\d+/g), g.line1?.match(/\d+/g) ?? w[0].body.line1.match(/\d+/g)) && (!g.landmark || w[0].body.landmark) ? null : `wrote ${wrote}`;
       return only('address') && ['line1', 'landmark', 'pincode'].every((k) => g[k] == null || same(w[0].body[k], g[k])) ? null : `wrote ${wrote}`;
     case 'prepaid': return only('payment-mode') ? null : `wrote ${wrote}`;
     case 'rto': return only('rto') ? null : `wrote ${wrote}`;

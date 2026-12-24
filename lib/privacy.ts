@@ -19,10 +19,10 @@ const JOIN = String.raw`\s*(?:number|no|is|hai|he|h|है|:|-|=)?\s*`;
 const PIN_GOOD = /(?<!\d)([1-9]\d{2})[\s-]?(\d{3})(?!\d)/;
 const PIN_BAD_NAMED = new RegExp(`${PIN_WORD}${JOIN}(\\d{2,5}|\\d{7,9})(?!\\d)`, 'iu');
 const PIN_BAD_BARE = /(?<![\d-])(\d{5}|\d{7})(?!\d)/;
-// Dates and prices, which are not house numbers.
-const NOT_PLACES = /\b20\d\d-\d\d-\d\d\b|(?:₹|\brs\.?)\s*\d+|\d+\s*(?:rs\b|rupees?|rupaye|रुपये|ரூபாய்)/giu;
+// Dates, times and prices, which are not house numbers.
+const NOT_PLACES = /\b20\d\d-\d\d-\d\d\b|(?:₹|\brs\.?)\s*\d+|\d+\s*(?:baje|bje|बजे|மணி|o'?clock|[ap]m\b|rs\b|rupees?|rupaye|रुपये|ரூபாய்)/giu;
 
-const PLACE = /(?<![\p{L}])(?:flat|house|plot|door|h\.?\s?no|building|bldg|apartments?|apts?|tower|floor|wing|block|villa|society|residency|enclave|heights|sector|phase|nagar|colony|street|road|marg|lane|gali|cross|main|layout|vihar|puram|extension|chowk|bazaa?r|मकान|फ्लैट|घर नंबर|गली|नगर|कॉलोनी|सेक्टर|रोड|मार्ग|தெரு|நகர்|சாலை|வீடு எண்|பிளாட்)(?![\p{L}])/iu;
+export const PLACE = /(?<![\p{L}])(?:flat|house|plot|door|h\.?\s?no|building|bldg|apartments?|apts?|tower|floor|wing|block|villa|society|residency|enclave|heights|sector|phase|nagar|colony|street|road|marg|lane|gali|cross|main|layout|vihar|puram|extension|chowk|bazaa?r|मकान|फ्लैट|घर नंबर|गली|नगर|कॉलोनी|सेक्टर|रोड|मार्ग|தெரு|நகர்|சாலை|வீடு எண்|பிளாட்)(?![\p{L}])/iu;
 const TIMING = /(?<![\p{L}])(?:today|tomorrow|deliver\w*|send|come|bring|morning|afternoon|evening|aaj|kal|parso\w*|subah|dopahar|shaa?m|bhej\w*|aa ?jao|laao|please|thanks?|आज|कल|परसों|सुबह|दोपहर|शाम|भेज\p{L}*|இன்று|நாளை|காலை|மதியம்|மாலை|அனுப்பு\p{L}*)(?![\p{L}])/iu;
 
 const LANDMARK_BEFORE = /(?<![\p{L}])(?:land\s?mark|लैंडमार्क|லேண்ட்மார்க்|அடையாளம்)\s*(?:is|hai|है|:|-)?\s*(?:near|opposite|behind)?\s*(\S.*)$/iu;
@@ -33,6 +33,17 @@ const NO_LANDMARK = /^\s*(?:no|none|nothing|nahi+|nahin|koi nahi+|na|नही�
 
 const FILLER = /^(?:(?:it'?s|it|is|my|the|new|correct|right|full|complete|actual|address|addr|sorry|pata|naya|mera|sahi|poora|pura|hai|yeh|ye|at|to|यह|ये|मेरा|पता|है|नया|सही|पूरा|முகவரி|என்|எனது|சரியான|புதிய|முழு)(?![\p{L}])[\s:,-]*)+/iu;
 const TAIL = /[\s,.-]+(?:hai|he|h|है|please|pls|ஆகும்)?[\s,.-]*$/iu;
+/** The last words of a line that name a house or an area, such as "14 Gandhi Nagar" or "गांधीनगर". */
+const AREA_END = /(?:nagar|puram|colony|road|street|marg|lane|gali|sector \d+|नगर|कॉलोनी|रोड|मार्ग|गली|தெரு|நகர்|சாலை)$/iu;
+/**
+ * Speech has no commas: "house 14 gandhi nagar shiv mandir ke paas". The landmark is what follows the area name.
+ * ponytail: without an area name we take the last two words. The customer hears it read back before it is saved.
+ */
+function splitSpoken(s: string): [string, string] {
+  const w = s.split(/\s+/), end = w.findLastIndex((_, i) => AREA_END.test(w.slice(0, i + 1).join(' ')));
+  const at = end >= 0 && end < w.length - 1 ? end + 1 : Math.max(0, w.length - 2);
+  return /\d/.test(w.slice(0, at).join(' ')) ? [w.slice(0, at).join(' '), w.slice(at).join(' ')] : ['', s];
+}
 const tidy = (s: string) => s.replace(TAIL, '').replace(/^[\s,.:-]+/, '').trim();
 
 /**
@@ -67,8 +78,15 @@ export function findAddress(input: string, asked: Asked = null): AddressParts {
   for (const part of parts) {
     const after = part.match(LANDMARK_AFTER) ?? part.match(LANDMARK_AFTER_TA);
     const before = after ? null : part.match(LANDMARK_BEFORE) ?? part.match(LANDMARK_NEAR);
-    if (out.landmark === undefined && after) out.landmark = tidy(after[1]);
-    else if (out.landmark === undefined && before) {
+    if (out.landmark === undefined && after) {
+      const [line, mark] = splitSpoken(after[1]);
+      out.landmark = tidy(mark);
+      if (line) lines.push(line);
+    } else if (out.landmark === undefined && before) {
+      if (/^(?:it|here|us|me|my (?:house|home|place))\b/i.test(before[1])) { // "there's a petrol pump next to it"
+        out.landmark = tidy(part.slice(0, before.index).replace(/^.*?\b(?:there'?s|there is|is|have)\s+/i, '').replace(/^an?\s+/i, ''));
+        continue;
+      }
       out.landmark = tidy(before[1]);
       const left = part.slice(0, before.index).trim();
       if (left) lines.push(left);
