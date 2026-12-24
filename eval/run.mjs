@@ -1,4 +1,4 @@
-// npm run eval -- <file.jsonl | file.json> [--ai] [--limit N] [--every K]
+// npm run eval -- <file.jsonl | file.json> [--ai] [--limit N] [--every K] [--min PERCENT] [--out FILE]
 import { readFile, writeFile } from 'node:fs/promises';
 
 const args = process.argv.slice(2);
@@ -33,4 +33,5 @@ const [ai] = await q(`select count(*)::int as calls, coalesce(sum(cost_usd), 0):
 console.log('AI:', ai, 'TMS writes:', lab.tms.stats.writes.length);
 if (flag('--out')) await writeFile(flag('--out'), JSON.stringify({ file: file.split(/[\\/]/).pop(), ai: args.includes('--ai'), tally, ai_usage: ai, failures: failures.length }, null, 2));
 lab.close();
-process.exit(0);
+const percent = (tally.all.ok / tally.all.of) * 100;
+process.exit(percent < Number(flag('--min') ?? 0) ? 1 : 0);

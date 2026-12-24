@@ -1,0 +1,16 @@
+# Background work: read new failures, contact customers, send reminders, finish pending writes.
+name: tick
+on:
+  schedule: [{ cron: '7,22,37,52 * * * *' }]
+  workflow_dispatch:
+permissions: {}
+concurrency: tick
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl -fsS --max-time 150 -X POST "$APP_URL/api/tick" -H "Authorization: Bearer $CRON_SECRET"
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
