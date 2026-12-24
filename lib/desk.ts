@@ -70,7 +70,7 @@ export async function metrics(source: string | null) {
       from conversations c join shipments s on s.tenant_id = c.tenant_id and s.awb = c.awb ${where}`, [source]),
     q(`select s.reason_code as label, count(*)::int as contacted, count(*) filter (where ${RESCUED})::int as rescued from conversations c join shipments s on s.tenant_id = c.tenant_id and s.awb = c.awb ${where} group by 1 order by 2 desc`, [source]),
     q(`select s.brand as label, count(*)::int as contacted, count(*) filter (where ${RESCUED})::int as rescued from conversations c join shipments s on s.tenant_id = c.tenant_id and s.awb = c.awb ${where} group by 1 order by 2 desc`, [source]),
-    one(`select max(synced_at) as at from tenants where label = 'live'`),
+    one(`select max(synced_at) as at from tenants`),
   ]);
   return { total: total!, byReason, byBrand, syncedAt: sync?.at as Date | null };
 }
