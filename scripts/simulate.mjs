@@ -14,7 +14,7 @@ const { one } = await import('../lib/db.ts');
 const tenant = await tenantFor('simulated-tenant', 'sim');
 if (await one(`select 1 as x from conversations where source = 'sim' limit 1`)) { console.log('Already simulated'); process.exit(0); }
 
-const NAMES = ['Test Asha', 'Test Ravi', 'Test Meena', 'Test Farah', 'Test Kabir'], BRANDS = ['Demo Fashion', 'Demo Home', 'Demo Beauty'], CITIES = ['Mumbai', 'Chennai', 'Delhi', 'Pune'];
+const NAMES = ['Asha Test', 'Ravi Test', 'Meena Test', 'Farah Test', 'Kabir Test'], BRANDS = ['Demo Fashion', 'Demo Home', 'Demo Beauty'], CITIES = ['Mumbai', 'Chennai', 'Delhi', 'Pune'];
 const jobs = chats.map((c, i) => ({ c, i }));
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let j; (j = jobs.shift()); ) {
