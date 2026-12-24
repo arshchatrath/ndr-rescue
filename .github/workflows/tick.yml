@@ -10,7 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: curl -fsS --max-time 150 -X POST "$APP_URL/api/tick" -H "Authorization: Bearer $CRON_SECRET"
+      - run: |
+          curl -fsS --max-time 150 -X POST "$APP_URL/api/tick" -H "Authorization: Bearer $CRON_SECRET"
         env:
           APP_URL: ${{ vars.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
