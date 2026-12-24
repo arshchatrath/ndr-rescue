@@ -24,7 +24,7 @@ export default async function Metrics({ searchParams }: { searchParams: Promise<
       <div className="tray"><section className="card pad gap" style={{ gap: 28 }}>
         <dl className="figures" style={{ margin: 0 }}>
           <div><dt>Rescued</dt><dd>{pct(t.rescued, t.contacted)}<small>{t.rescued} of {t.contacted} contacted</small></dd></div>
-          <div><dt>Contacted</dt><dd>{t.contacted}<small>{t.replied} replied</small></dd></div>
+          <div><dt>Contacted</dt><dd>{t.contacted}<small>{t.replied} replied, {t.picked_up} of {t.called} calls answered</small></dd></div>
           <div><dt>Resolved</dt><dd>{t.resolved}<small>{t.with_people} now with people</small></dd></div>
           <div><dt>Median time to resolve</dt><dd>{span(t.median_s)}<small>Target: under 2 hours</small></dd></div>
           <div><dt>AI cost per rescue</dt><dd>{cost == null ? 'No data' : `Rs ${cost.toFixed(2)}`}<small>Target: under Rs 10</small></dd></div>

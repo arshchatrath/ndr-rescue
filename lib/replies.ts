@@ -12,12 +12,6 @@ export const REPLIES = {
     hi: 'नमस्ते {name}, यह Dellivery है, आपके {brand} ऑर्डर ({item}) के बारे में।',
     ta: 'வணக்கம் {name}, உங்கள் {brand} ஆர்டர் ({item}) குறித்து Dellivery-யிலிருந்து.',
   },
-  hello_formal: {
-    en: 'Hello {name}. This is Dellivery, regarding your {brand} order ({item}).',
-    hinglish: 'Namaste {name} ji. Main Dellivery se, aapke {brand} order ({item}) ke sambandh mein.',
-    hi: 'नमस्कार {name} जी। यह Dellivery है, आपके {brand} ऑर्डर ({item}) के संबंध में।',
-    ta: 'வணக்கம் {name} அவர்களே. உங்கள் {brand} ஆர்டர் ({item}) தொடர்பாக Dellivery-யிலிருந்து.',
-  },
   open_unreachable: {
     en: 'We tried to deliver it but could not reach you. Do you still want it? Tell me a day and time: morning, afternoon or evening.',
     hinglish: 'Humne delivery try ki, par aapse baat nahi ho payi. Kya aapko parcel chahiye? Din aur time batayein: subah, dopahar ya shaam.',
@@ -252,9 +246,152 @@ export const REPLIES = {
     hi: 'यह पहले से बुक है, इसलिए मैं खुद नहीं बदल सकता। मैं इसे हमारी टीम को दे रहा हूँ, वे यहीं जवाब देंगे।',
     ta: 'இது ஏற்கனவே பதிவாகிவிட்டது, என்னால் மாற்ற முடியாது. எங்கள் குழுவிடம் ஒப்படைக்கிறேன், அவர்கள் இங்கேயே பதில் அளிப்பார்கள்.',
   },
+  not_heard: {
+    en: 'Sorry, I could not hear that. Could you say it once more?',
+    hinglish: 'Maaf kijiye, awaaz nahi aayi. Ek baar phir bolenge?',
+    hi: 'माफ़ कीजिए, आवाज़ नहीं आई। एक बार फिर बोलेंगे?',
+    ta: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. மீண்டும் ஒருமுறை சொல்லுங்கள்.',
+  },
+  call_hello: {
+    en: 'Hello {name}, this is an automated call from Dellivery about your {brand} order.',
+    hinglish: 'Namaste {name}, yeh Dellivery ki taraf se ek automated call hai, aapke {brand} order ke baare mein.',
+    hi: 'नमस्ते {name}, यह Dellivery की ओर से एक ऑटोमेटेड कॉल है, आपके {brand} ऑर्डर के बारे में।',
+    ta: 'வணக்கம் {name}, உங்கள் {brand} ஆர்டர் குறித்து Dellivery-யிலிருந்து ஒரு தானியங்கி அழைப்பு.',
+  },
 } satisfies Record<string, Text>;
 
 export type ReplyKey = keyof typeof REPLIES;
+export type Tone = 'friendly' | 'formal';
+
+/** Used instead of the sentence above when a brand chooses the formal tone. Same facts, same questions. */
+export const FORMAL: Partial<Record<ReplyKey, Text>> = {
+  hello: {
+    en: 'Hello {name}. This is Dellivery, regarding your {brand} order ({item}).',
+    hinglish: 'Namaste {name} ji. Main Dellivery se, aapke {brand} order ({item}) ke sambandh mein.',
+    hi: 'नमस्कार {name} जी। यह Dellivery है, आपके {brand} ऑर्डर ({item}) के संबंध में।',
+    ta: 'வணக்கம் {name} அவர்களே. உங்கள் {brand} ஆர்டர் ({item}) தொடர்பாக Dellivery-யிலிருந்து.',
+  },
+  call_hello: {
+    en: 'Good day {name}. This is an automated call from Dellivery, regarding your {brand} order.',
+    hinglish: 'Namaste {name} ji. Yeh Dellivery ki taraf se ek automated call hai, aapke {brand} order ke sambandh mein.',
+    hi: 'नमस्कार {name} जी। यह Dellivery की ओर से एक ऑटोमेटेड कॉल है, आपके {brand} ऑर्डर के संबंध में।',
+    ta: 'வணக்கம் {name} அவர்களே. உங்கள் {brand} ஆர்டர் தொடர்பாக Dellivery-யிலிருந்து ஒரு தானியங்கி அழைப்பு.',
+  },
+  reminder: {
+    en: 'This is a reminder regarding your {brand} parcel. Kindly reply here so that we can arrange the delivery. Otherwise our team will contact you.',
+    hinglish: 'Aapke {brand} parcel ke sambandh mein yeh ek reminder hai. Kripya yahan reply karein taaki hum delivery arrange kar sakein. Anyatha hamari team aapse sampark karegi.',
+    hi: 'आपके {brand} पार्सल के संबंध में यह एक रिमाइंडर है। कृपया यहाँ उत्तर दें ताकि हम डिलीवरी की व्यवस्था कर सकें। अन्यथा हमारी टीम आपसे संपर्क करेगी।',
+    ta: 'உங்கள் {brand} பார்சல் தொடர்பான நினைவூட்டல் இது. டெலிவரியை ஏற்பாடு செய்ய தயவுசெய்து இங்கே பதில் அளிக்கவும். இல்லையெனில் எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்.',
+  },
+  ask_day: {
+    en: 'Kindly let us know which day would be convenient. We deliver within the next 3 days, except Sunday.',
+    hinglish: 'Kripya batayein kaunsa din suvidhajanak rahega. Hum agle 3 din mein deliver karte hain, Sunday chhodkar.',
+    hi: 'कृपया बताएँ कौन सा दिन सुविधाजनक रहेगा। हम अगले 3 दिनों में डिलीवरी करते हैं, रविवार छोड़कर।',
+    ta: 'எந்த நாள் வசதியாக இருக்கும் என்று தயவுசெய்து தெரிவிக்கவும். ஞாயிறு தவிர அடுத்த 3 நாட்களுக்குள் டெலிவரி செய்கிறோம்.',
+  },
+  ask_slot: {
+    en: 'Noted, {day}. Would you prefer morning, afternoon or evening?',
+    hinglish: 'Ji, {day}. Aap subah, dopahar ya shaam, kaunsa samay chahenge?',
+    hi: 'जी, {day}। आप सुबह, दोपहर या शाम, कौन सा समय चाहेंगे?',
+    ta: '{day}, குறித்துக்கொண்டோம். காலை, மதியம் அல்லது மாலை, எந்த நேரம் வசதியாக இருக்கும்?',
+  },
+  ask_line1: {
+    en: 'Kindly share your house number and street.',
+    hinglish: 'Kripya apna makaan number aur gali ka naam batayein.',
+    hi: 'कृपया अपना मकान नंबर और गली का नाम बताएँ।',
+    ta: 'தயவுசெய்து உங்கள் வீட்டு எண்ணையும் தெருவின் பெயரையும் தெரிவிக்கவும்.',
+  },
+  ask_landmark: {
+    en: 'Thank you. Kindly share a nearby landmark, such as a shop, temple or school.',
+    hinglish: 'Dhanyavaad. Kripya paas ka koi landmark batayein, jaise dukaan, mandir ya school.',
+    hi: 'धन्यवाद। कृपया पास का कोई लैंडमार्क बताएँ, जैसे दुकान, मंदिर या स्कूल।',
+    ta: 'நன்றி. அருகிலுள்ள கடை, கோவில் அல்லது பள்ளி போன்ற ஒரு அடையாளத்தைத் தயவுசெய்து தெரிவிக்கவும்.',
+  },
+  ask_pincode: {
+    en: 'Kindly share the 6-digit pincode.',
+    hinglish: 'Kripya 6 digit ka pincode batayein.',
+    hi: 'कृपया 6 अंकों का पिनकोड बताएँ।',
+    ta: 'தயவுசெய்து 6 இலக்க பின்கோட்டைத் தெரிவிக்கவும்.',
+  },
+  confirm_reattempt: {
+    en: 'Your delivery would be scheduled for {day}, in the {slot}. Kindly confirm if this is correct.',
+    hinglish: 'Aapki delivery {day} ko {slot} mein nirdharit ki jayegi. Kripya pushti karein, kya yeh sahi hai?',
+    hi: 'आपकी डिलीवरी {day} को {slot} में निर्धारित की जाएगी। कृपया पुष्टि करें, क्या यह सही है?',
+    ta: 'உங்கள் டெலிவரி {day}, {slot} திட்டமிடப்படும். இது சரியா என்று தயவுசெய்து உறுதிப்படுத்தவும்.',
+  },
+  confirm_address: {
+    en: 'Your new address has been noted as: {address}. Kindly confirm if this is correct.',
+    hinglish: 'Aapka naya address: {address}. Kripya pushti karein, kya yeh sahi hai?',
+    hi: 'आपका नया पता: {address}। कृपया पुष्टि करें, क्या यह सही है?',
+    ta: 'உங்கள் புதிய முகவரி: {address}. இது சரியா என்று தயவுசெய்து உறுதிப்படுத்தவும்.',
+  },
+  confirm_prepaid: {
+    en: 'This order would be changed from cash to online payment of Rs {amount}, and a payment link would be sent to you. May we proceed?',
+    hinglish: 'Is order ko cash se online payment (Rs {amount}) mein badla jayega aur aapko payment link bheja jayega. Kya hum aage badhein?',
+    hi: 'इस ऑर्डर को नकद से ऑनलाइन भुगतान (₹{amount}) में बदला जाएगा और आपको पेमेंट लिंक भेजा जाएगा। क्या हम आगे बढ़ें?',
+    ta: 'இந்த ஆர்டர் ஆன்லைன் கட்டணத்திற்கு (₹{amount}) மாற்றப்பட்டு, கட்டண லிங்க் உங்களுக்கு அனுப்பப்படும். தொடரலாமா?',
+  },
+  confirm_rto: {
+    en: 'The parcel would be returned to {brand} and this delivery cancelled. Kindly confirm if this is correct.',
+    hinglish: 'Parcel {brand} ko wapas bheja jayega aur yeh delivery cancel ki jayegi. Kripya pushti karein, kya yeh sahi hai?',
+    hi: 'पार्सल {brand} को वापस भेजा जाएगा और यह डिलीवरी रद्द की जाएगी। कृपया पुष्टि करें, क्या यह सही है?',
+    ta: 'பார்சல் {brand}-க்குத் திருப்பி அனுப்பப்பட்டு, இந்த டெலிவரி ரத்து செய்யப்படும். இது சரியா என்று தயவுசெய்து உறுதிப்படுத்தவும்.',
+  },
+  done_reattempt: {
+    en: 'Your delivery is confirmed for {day}, in the {slot}. Kindly keep your phone reachable.',
+    hinglish: 'Aapki delivery {day} ko {slot} mein confirm ho gayi hai. Kripya apna phone chalu rakhein.',
+    hi: 'आपकी डिलीवरी {day} को {slot} में सुनिश्चित हो गई है। कृपया अपना फ़ोन चालू रखें।',
+    ta: 'உங்கள் டெலிவரி {day}, {slot} உறுதி செய்யப்பட்டது. தயவுசெய்து உங்கள் போனை ஆன் செய்து வைக்கவும்.',
+  },
+  done_address: {
+    en: 'Your address has been updated. Thank you.',
+    hinglish: 'Aapka address update kar diya gaya hai. Dhanyavaad.',
+    hi: 'आपका पता अपडेट कर दिया गया है। धन्यवाद।',
+    ta: 'உங்கள் முகவரி புதுப்பிக்கப்பட்டுள்ளது. நன்றி.',
+  },
+  done_prepaid: {
+    en: 'The order has been changed to prepaid, and the payment link is being sent to you. Thank you.',
+    hinglish: 'Order ko prepaid kar diya gaya hai, aur payment link aapko bheja ja raha hai. Dhanyavaad.',
+    hi: 'ऑर्डर को प्रीपेड कर दिया गया है, और पेमेंट लिंक आपको भेजा जा रहा है। धन्यवाद।',
+    ta: 'ஆர்டர் ப்ரீபெய்டாக மாற்றப்பட்டது, கட்டண லிங்க் உங்களுக்கு அனுப்பப்படுகிறது. நன்றி.',
+  },
+  done_rto: {
+    en: 'The parcel is being returned to {brand}. No further action is needed from you. Thank you.',
+    hinglish: 'Parcel {brand} ko wapas bheja ja raha hai. Aapko aur kuch karne ki avashyakta nahi hai. Dhanyavaad.',
+    hi: 'पार्सल {brand} को वापस भेजा जा रहा है। आपको और कुछ करने की आवश्यकता नहीं है। धन्यवाद।',
+    ta: 'பார்சல் {brand}-க்குத் திருப்பி அனுப்பப்படுகிறது. நீங்கள் வேறு எதுவும் செய்யத் தேவையில்லை. நன்றி.',
+  },
+  followup_day: {
+    en: 'Kindly let us know which day and time would suit you: morning, afternoon or evening.',
+    hinglish: 'Kripya batayein courier kis din aur kis samay aaye: subah, dopahar ya shaam.',
+    hi: 'कृपया बताएँ कूरियर किस दिन और किस समय आए: सुबह, दोपहर या शाम।',
+    ta: 'கூரியர் எந்த நாள், எந்த நேரம் வர வேண்டும் என்று தயவுசெய்து தெரிவிக்கவும்: காலை, மதியம் அல்லது மாலை.',
+  },
+  ask_choice: {
+    en: 'Would you prefer that we deliver the parcel again, or return it?',
+    hinglish: 'Aap parcel dobara deliver karwana chahenge, ya wapas bhejna chahenge?',
+    hi: 'आप पार्सल दोबारा डिलीवर करवाना चाहेंगे, या वापस भेजना चाहेंगे?',
+    ta: 'பார்சலை மீண்டும் டெலிவரி செய்ய விரும்புகிறீர்களா, அல்லது திருப்பி அனுப்ப விரும்புகிறீர்களா?',
+  },
+  not_understood: {
+    en: 'We apologise, we could not understand that.',
+    hinglish: 'Kshama kijiye, hum aapki baat samajh nahi paye.',
+    hi: 'क्षमा कीजिए, हम आपकी बात समझ नहीं पाए।',
+    ta: 'மன்னிக்கவும், எங்களுக்குப் புரியவில்லை.',
+  },
+  redirect: {
+    en: 'We are able to help only with your parcel.',
+    hinglish: 'Hum keval aapke parcel ke sambandh mein sahayata kar sakte hain.',
+    hi: 'हम केवल आपके पार्सल के संबंध में सहायता कर सकते हैं।',
+    ta: 'உங்கள் பார்சல் தொடர்பாக மட்டுமே எங்களால் உதவ முடியும்.',
+  },
+  all_set: {
+    en: 'Everything is in order. Thank you for your time.',
+    hinglish: 'Sab kuch ho gaya hai. Aapke samay ke liye dhanyavaad.',
+    hi: 'सब कुछ हो गया है। आपके समय के लिए धन्यवाद।',
+    ta: 'எல்லாம் முடிந்தது. உங்கள் நேரத்திற்கு நன்றி.',
+  },
+};
 
 export const SLOT_NAME: Record<Slot, Text> = {
   morning: { en: 'morning', hinglish: 'subah', hi: 'सुबह', ta: 'காலை' },
@@ -266,8 +403,8 @@ export const PAYMENT_NAME: Record<'cod' | 'online', Text> = {
   online: { en: 'online payment', hinglish: 'online payment', hi: 'ऑनलाइन भुगतान', ta: 'ஆன்லைன் கட்டணம்' },
 };
 
-export function render(key: ReplyKey, lang: Lang, vars: Record<string, string>) {
-  return REPLIES[key][lang].replace(/\{(\w+)\}/g, (_, k) => {
+export function render(key: ReplyKey, lang: Lang, vars: Record<string, string>, tone: Tone = 'friendly') {
+  return ((tone === 'formal' && FORMAL[key]) || REPLIES[key])[lang].replace(/\{(\w+)\}/g, (_, k) => {
     if (!(k in vars)) throw new Error(`Reply ${key} needs ${k}`);
     return vars[k];
   });

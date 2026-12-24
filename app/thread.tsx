@@ -6,7 +6,7 @@ export const time = (at: string) => new Date(at).toLocaleTimeString('en-IN', { h
 export const day = (at: string) => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', ...TZ });
 
 export interface Detail {
-  id: string; status: string; control: string; stage: string; language: string; source: string; humanReason: string | null;
+  id: string; status: string; control: string; stage: string; language: string; source: string; humanReason: string | null; call: 'ringing' | 'answered' | 'missed' | 'ended' | null; voice: boolean;
   shipment: { awb: string; brand: string; reason: string; remark: string; attempt: number; amount: number; payment: string; tms: string; next: { date: string; slot: string } | null; name: string; phone: string; city: string; address: string; items: string };
   messages: { id: number; sender: 'bot' | 'customer' | 'ops'; text: string; at: string }[];
   events: { id: number; at: string; kind: string; detail: string }[];
@@ -28,7 +28,7 @@ export function Messages({ list, pending }: { list: Detail['messages']; pending?
 }
 
 export function Timeline({ events }: { events: Detail['events'] }) {
-  const NAMES: Record<string, string> = { ndr_received: 'Delivery failed', contacted: 'Customer contacted', customer_message: '', pincode_checked: 'Pincode checked', handover: 'Handed to a person', reminder: '', closed: '' };
+  const NAMES: Record<string, string> = { ndr_received: 'Delivery failed', contacted: 'Customer contacted', customer_message: '', pincode_checked: 'Pincode checked', handover: 'Handed to a person', reminder: '', closed: '', call: '' };
   return (
     <ol className="line">
       {events.map((e) => <li key={e.id} className={e.kind}><span>{NAMES[e.kind] ? `${NAMES[e.kind]}: ` : ''}{e.detail.replaceAll('_', ' ').replace(/^[A-Z ]+$/, (s) => s.toLowerCase())}</span><time dateTime={e.at}>{day(e.at)}</time></li>)}

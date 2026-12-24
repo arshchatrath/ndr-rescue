@@ -43,7 +43,7 @@ Five failure reasons, four languages, new slot, corrected address, switch to pre
 | Left out | Reason |
 |---|---|
 | Real WhatsApp | Needs business approval that a 5-day pilot cannot get. The chat page stands in for it |
-| Voice calls | The desk can already call the people who do not reply |
+| Calls to real phones | Needs a phone line. The voice agent itself works in the browser |
 | The TMS webhook | Karan said it drops events, so polling is needed anyway |
 | Changing a finished booking | The TMS accepts a second booking, which sends two couriers. A person handles it |
 | Refunds and discounts | Nobody may promise them |

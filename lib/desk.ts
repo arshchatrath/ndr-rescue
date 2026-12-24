@@ -1,4 +1,5 @@
 import { one, q } from './db.ts';
+import { voiceOn } from './voice.ts';
 
 export const STATUSES = {
   needs_human: 'Needs a person', with_human: 'With a person', waiting: 'Waiting for customer', fixed: 'Fix saved',
@@ -47,7 +48,7 @@ export async function conversationDetail(id: string, reveal: boolean) {
     q('select id, at, kind, detail from events where tenant_id = $1 and awb = $2 order by at, id', [c.tenant_id, c.awb]),
   ]);
   return {
-    id, status: c.status as Status, control: c.control, stage: c.stage, language: c.language, source: c.source, humanReason: c.human_reason,
+    id, status: c.status as Status, control: c.control, stage: c.stage, language: c.language, source: c.source, humanReason: c.human_reason, call: c.call, voice: voiceOn(),
     shipment: { awb: s!.awb, brand: s!.brand, reason: s!.reason_code, remark: s!.courier_remark, attempt: s!.attempt_no, amount: s!.cod_amount, payment: s!.payment_mode, tms: s!.status,
       next: s!.next_attempt, name: s!.customer_name, phone: reveal ? s!.phone : hidePhone(s!.phone), city: s!.address.city,
       address: reveal ? [s!.address.line1, s!.address.landmark, s!.address.city, s!.address.pincode].filter(Boolean).join(', ') : `Hidden, ${s!.address.city}`,
@@ -63,6 +64,7 @@ export async function metrics(source: string | null) {
   const where = `where ($1::text is null or c.source = $1) and c.last_bot_at is not null`;
   const [total, byReason, byBrand, sync] = await Promise.all([
     one(`select count(*)::int as contacted, count(*) filter (where c.last_customer_at is not null)::int as replied, count(c.resolved_at)::int as resolved,
+        count(c.call)::int as called, count(*) filter (where c.call in ('answered', 'ended'))::int as picked_up,
         count(*) filter (where ${RESCUED})::int as rescued, count(*) filter (where c.stage = 'ops' or c.control = 'human')::int as with_people,
         percentile_cont(0.5) within group (order by extract(epoch from c.resolved_at - c.started_at)) as median_s,
         count(*) filter (where c.source = 'live' and c.started_at - s.attempted_at <= interval '30 minutes')::int as in_30, count(*) filter (where c.source = 'live')::int as live,

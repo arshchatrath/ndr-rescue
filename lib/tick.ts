@@ -1,7 +1,8 @@
-import { announceSettled, addMessage, saveShipments, startConversation } from './agent.ts';
+import { announceSettled, addMessage, saveShipments, shipmentOf, speak, startConversation } from './agent.ts';
+import { endRinging, ring } from './call.ts';
 import { one, q } from './db.ts';
-import { render } from './replies.ts';
 import { Tms, TmsUnavailable, tenantFor } from './tms.ts';
+import { voiceOn } from './voice.ts';
 import { finishPending, logEvent } from './writes.ts';
 
 const PER_PAGE = 50;
@@ -27,6 +28,15 @@ export async function tick(budgetMs = 45_000) {
   } finally {
     await q('update tenants set tick_until = null where id = $1', [tenantId]);
   }
+}
+
+/** The schedule on GitHub can run late, so an open desk also keeps things moving. At most one extra round every 15 minutes. */
+export async function tickIfDue() {
+  const key = process.env.TMS_API_KEY;
+  if (!key) return;
+  const due = await one(`select 1 as x from tenants where id = $1 and (tick_until is null or tick_until < now())
+    and (synced_at is null or synced_at < now() - case when sync_page > 1 then interval '90 seconds' else interval '15 minutes' end)`, [await tenantFor(key, 'live')]);
+  if (due) await tick();
 }
 
 async function settlePending(end: number) {
@@ -89,19 +99,23 @@ async function contactFresh(tenantId: string, end: number) {
   return n;
 }
 
-/** Silence: exactly one reminder, then a person takes over. Pass an id and shorter waits for the public demo. */
+/** Silence: exactly one reminder, then one call, then a person takes over. Pass an id and shorter waits for the public demo. */
 export async function followUp(onlyId: string | null = null, remindMin = REMIND_AFTER_MIN, handMin = HAND_OVER_AFTER_MIN) {
   const waiting = `stage in ('open', 'confirm', 'done') and state->>'ask' is not null and control = 'bot' and last_bot_at > coalesce(last_customer_at, 'epoch')
     and ($1::text is null or id = $1) and (source in ('live', 'try') or id = $1)`;
-  const remind = await q(`update conversations set reminders = 1 where ${waiting} and reminders = 0 and last_bot_at < now() - $2 * interval '1 minute' returning id, tenant_id, awb, language`, [onlyId, remindMin]);
+  const remind = await q(`update conversations set reminders = 1 where ${waiting} and reminders = 0 and last_bot_at < now() - $2 * interval '1 minute' returning id, tenant_id, awb, language, state`, [onlyId, remindMin]);
   for (const c of remind) {
-    const s = (await one('select brand from shipments where tenant_id = $1 and awb = $2', [c.tenant_id, c.awb]))!;
-    await addMessage(c.id, 'bot', render('reminder', c.language, { brand: s.brand }));
+    await addMessage(c.id, 'bot', speak((await shipmentOf(c.tenant_id, c.awb))!, c.language, c.state, [{ key: 'reminder' }]));
     await logEvent(c.tenant_id, c.awb, 'reminder', 'One reminder sent');
   }
+  await endRinging();
+  // Only browser chats can ring. Live shipments go straight to the desk until the pilot has a phone line.
+  const rings = voiceOn() ? `(source = 'try' and call is null)` : 'false';
+  const call = await q(`select id from conversations where ${waiting} and reminders = 1 and ${rings} and last_bot_at < now() - $2 * interval '1 minute'`, [onlyId, handMin]);
+  for (const c of call) await ring(c.id, 'No reply to the reminder');
   const hand = await q(
-    `update conversations set stage = 'ops', state = jsonb_set(state, '{stage}', '"ops"'), human_reason = 'No reply after one reminder'
-     where ${waiting} and reminders = 1 and last_bot_at < now() - $2 * interval '1 minute' returning tenant_id, awb`, [onlyId, handMin]);
-  for (const c of hand) await logEvent(c.tenant_id, c.awb, 'handover', 'No reply after one reminder');
-  return { reminded: remind.length, handed: hand.length };
+    `update conversations set stage = 'ops', state = jsonb_set(state, '{stage}', '"ops"'), human_reason = case when call is null then 'No reply after one reminder' else 'No reply to the reminder or the call' end
+     where ${waiting} and reminders = 1 and not ${rings} and call is distinct from 'ringing' and last_bot_at < now() - $2 * interval '1 minute' returning tenant_id, awb, human_reason`, [onlyId, handMin]);
+  for (const c of hand) await logEvent(c.tenant_id, c.awb, 'handover', c.human_reason);
+  return { reminded: remind.length, called: call.length, handed: hand.length };
 }

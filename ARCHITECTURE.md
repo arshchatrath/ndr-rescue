@@ -10,13 +10,14 @@ flowchart LR
   G[Grader endpoints] --> A
   A --> P[privacy.ts<br/>find and mask details]
   P --> AI[ai.ts<br/>label the message]
-  AI -.->|off, slow or down| R[rules.ts]
+  AI -.->|all models down| R[rules.ts]
   AI --> D[decide.ts<br/>the rulebook]
   R --> D
   D --> S[replies.ts<br/>fixed sentences]
   D -->|only after a yes| W[writes.ts<br/>save once]
   W --> TMS
   W --> DB
+  V[Voice call<br/>call.ts + voice.ts] <-->|same agent, spoken| A
   O[Ops console] --> DB
   O -->|take over, book, return| W
 ```
@@ -30,6 +31,18 @@ flowchart LR
 5. `decide.ts` turns the state plus the labels into the next step. It is a pure function: no network, no database, no AI.
 6. The details are read back. Only a yes leads to a write.
 7. `writes.ts` saves the outcome once. The customer hears "booked" only after the TMS says so.
+
+## Three readers, in order
+
+1. **Claude.** If the key is refused we stop trying it for 10 minutes, so customers do not wait.
+2. **A stand-in:** Gnani's Evon model, or your own server through `LOCAL_LLM_URL`. It is asked only when the rules have no clear answer, because the free quota is small. A date it returns is dropped unless the message really asks for a day.
+3. **The rules.** On new wording they understand about half of messages. When they do not, they ask again and save nothing.
+
+## The voice call
+
+Silence leads to one reminder, then one call, then a person. The call is another way in and out of the same agent: speech to text, `handleCustomer`, text to speech. So the read-back, the yes and the save-once rules are the same. It says it is automated, never calls someone who said STOP, and does not count silence against the customer. A phone that rings for 45 seconds is a missed call.
+
+It rings in the browser on `/try` only. For real phones, a telephony provider would replace the screen and `call.ts` would stay.
 
 ## Saving exactly once
 
@@ -67,10 +80,11 @@ Vercel runs many copies of the app, so a counter in memory would be wrong. The l
 | No change after booking | No double courier runs | A person handles the change |
 | Refreshing every few seconds instead of a live socket | Simple, works on free hosting | A few seconds of delay |
 | Polling only the first and last page after the first full sync | 2 calls instead of 40 | Assumes new failures appear at one end of the list |
-| GitHub Actions as the scheduler | Free | Runs can be late |
+| GitHub Actions as the scheduler | Free | Runs can be late, so an open desk also starts one after 15 minutes |
 
 ## Known limits
 
+- On a voice call, Gnani receives the caller's audio and every sentence we speak, and that includes the address when it is read back. Only the text sent to a model for labelling is masked.
 - Masking free text is never perfect. A place name with no number and no word like "road" or "nagar" can reach the AI. When we ask for an address, the answer is never sent to the AI.
 - Customer details are stored in Postgres in plain form, because the desk needs them. A production version needs field encryption and a deletion policy.
 - There is one shared desk login. A real rollout needs a login per person.

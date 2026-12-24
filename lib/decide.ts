@@ -211,7 +211,12 @@ export const handover = (s: State, why: string): Decision => ({ state: { ...s, s
 function repeat(s: State, key: ReplyKey, isMiss = false): Decision {
   if (isMiss) s.misses++;
   if (key === 'no_promise') return ask({ ...s, draft: null }, 'choice', { key });
-  const again: Say =
+  const again = lastQuestion(s);
+  if (again.key === 'ask_choice') s.ask = 'choice';
+  if (s.stage === 'closed') s.stage = 'open';
+  return { state: s, say: [{ key }, again] };
+}
+const lastQuestion = (s: State): Say =>
     s.stage === 'confirm' && s.draft ? confirmAgain(s.draft)
     : s.ask === 'slot' && s.draft?.action === 'reattempt' ? { key: 'ask_slot', day: s.draft.date }
     : s.ask === 'day' ? { key: s.done.length ? 'followup_day' : 'ask_day' }
@@ -219,10 +224,9 @@ function repeat(s: State, key: ReplyKey, isMiss = false): Decision {
     : s.ask === 'landmark' ? { key: 'ask_landmark' }
     : s.ask === 'pincode' ? { key: 'ask_pincode' }
     : { key: 'ask_choice' };
-  if (again.key === 'ask_choice') s.ask = 'choice';
-  if (s.stage === 'closed') s.stage = 'open';
-  return { state: s, say: [{ key }, again] };
-}
+/** What we are waiting to hear, for a call that picks up where the chat stopped. */
+export const questionNow = (s: State, reason: string): Say[] =>
+  s.ask === null ? [{ key: 'all_set' }] : [s.ask === 'opening' ? { key: openingFor(reason) } : lastQuestion(s)];
 function confirmAgain(d: Draft): Say {
   if (d.action === 'reattempt') return { key: 'confirm_reattempt', day: d.date, slot: d.slot };
   if (d.action === 'address') return { key: 'confirm_address' };

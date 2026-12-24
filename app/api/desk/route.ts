@@ -1,10 +1,15 @@
+import { after } from 'next/server';
 import { startConversation } from '@/lib/agent';
 import { fail, isOps } from '@/lib/auth';
 import { one } from '@/lib/db';
 import { listShipments } from '@/lib/desk';
+import { tickIfDue } from '@/lib/tick';
+
+export const maxDuration = 120;
 
 export async function GET(req: Request) {
   if (!(await isOps())) return fail(401, 'Please sign in');
+  after(tickIfDue);
   const p = new URL(req.url).searchParams;
   const pick = (k: string) => p.get(k) || undefined;
   return Response.json(await listShipments({ status: pick('status'), reason: pick('reason'), brand: pick('brand'), language: pick('language'), source: pick('source'), page: Math.max(1, Number(p.get('page')) || 1) }));

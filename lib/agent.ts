@@ -4,7 +4,7 @@ import { SLOTS, checkSlot, formatDay, isDate, type Lang } from './clock.ts';
 import { hash } from './crypto.ts';
 import { one, q, type Row } from './db.ts';
 import { afterWrite, decide, handover, newState, openingFor, type Decision, type Say, type State } from './decide.ts';
-import { findAddress, mask, type AddressParts } from './privacy.ts';
+import { findAddress, mask, PLACE, type AddressParts } from './privacy.ts';
 import { PAYMENT_NAME, SLOT_NAME, breaksPromiseRule, render } from './replies.ts';
 import { isStop, plainAnswer, readWithRules, type Reading } from './rules.ts';
 import { Tms, TmsUnavailable, type ShipmentView } from './tms.ts';
@@ -53,12 +53,15 @@ function varsFor(s: Row, lang: Lang, state: State, say: Say): Record<string, str
     ...(draft ? { address: [draft.line1, draft.landmark, `${s.address.city} ${draft.pincode ?? ''}`.trim()].filter(Boolean).join(', ') } : {}),
   };
 }
-const speak = (s: Row, lang: Lang, state: State, says: Say[]) => says.map((x) => render(x.key, lang, varsFor(s, lang, state, x))).join(' ');
+/** The shipment plus the tone its brand chose, so that every sentence about it uses that tone. */
+export const shipmentOf = (tenantId: string, awb: string) =>
+  one(`select s.*, coalesce(b.tone, 'friendly') as tone from shipments s left join brand_config b using (brand) where s.tenant_id = $1 and s.awb = $2`, [tenantId, awb]);
+export const speak = (s: Row, lang: Lang, state: State, says: Say[]) => says.map((x) => render(x.key, lang, varsFor(s, lang, state, x), s.tone)).join(' ');
 
 export async function openingMessage(s: Row): Promise<{ text: string; language: Lang }> {
   const b = await brandOf(s.brand);
   const langs = openingLanguages(s.preferred_language, s.address.city, b.languages);
-  const says: Say[] = [{ key: b.tone === 'formal' ? 'hello_formal' : 'hello' }, { key: openingFor(s.reason_code) }];
+  const says: Say[] = [{ key: 'hello' }, { key: openingFor(s.reason_code) }];
   return { text: langs.map((l) => speak(s, l, newState(), says)).join('\n\n'), language: langs[0] };
 }
 
@@ -81,7 +84,7 @@ const saveView = (tenantId: string, v: ShipmentView) =>
     [tenantId, v.awb, v.status, JSON.stringify(v.next_attempt ?? null), v.payment_mode, v.opted_out]);
 
 export async function startConversation(tenantId: string, awb: string, source: Source) {
-  const s = (await one('select * from shipments where tenant_id = $1 and awb = $2', [tenantId, awb]))!;
+  const s = (await shipmentOf(tenantId, awb))!;
   const id = randomUUID();
   const { text, language } = await openingMessage(s);
   const state = newState();
@@ -121,12 +124,15 @@ export async function understand(text: string, state: State, s: Row, conversatio
   // "Cancel it" is not a street name, even when we just asked for the street.
   const freeText = askedForAddress && ['unclear', 'address', 'question', 'wants_it'].includes(rules.intent);
   const address = findAddress(text, askedForAddress && (freeText || state.ask === 'pincode') ? state.ask : null);
+  // A number and a word is not yet an address: "knock off 200 and I'll take it". Unasked, it also needs a place word, a landmark or a pincode.
+  if (!askedForAddress && s.reason_code !== 'ADDRESS_ISSUE' && !address.pincode && !address.landmark && !PLACE.test(text)) delete address.line1;
   const settled = ['return', 'not_ordered', 'abuse', 'delivered'].includes(rules.intent);
   if (!settled && (address.line1 || address.landmark !== undefined || address.pincode || address.badPincode)) {
     return { reading: { ...rules, intent: 'address' }, address };
   }
   const masked = mask(text, { name: s.customer_name, address: s.address });
-  const ai = await readWithAi(masked, { conversationId, reason: s.reason_code, lastQuestion });
+  const sure = rules.intent === 'reschedule' && !!rules.date && !!rules.slot;
+  const ai = await readWithAi(masked, { conversationId, reason: s.reason_code, lastQuestion, sure });
   return { reading: ai ?? rules, address: {} };
 }
 
@@ -135,7 +141,7 @@ export async function handleCustomer(conversationId: string, text: string): Prom
   const c = await lock(conversationId);
   if (!c) return null;
   try {
-    const s = (await one('select * from shipments where tenant_id = $1 and awb = $2', [c.tenant_id, c.awb]))!;
+    const s = (await shipmentOf(c.tenant_id, c.awb))!;
     const last = await one(`select text from messages where conversation_id = $1 and sender = 'bot' order by id desc limit 1`, [conversationId]);
     await addMessage(conversationId, 'customer', text);
     await logEvent(c.tenant_id, c.awb, 'customer_message', 'Customer replied');
@@ -209,7 +215,7 @@ async function finishTurn(c: Row, d: Decision, lang: Lang) {
 export async function announceSettled(conversationId: string, action: Action) {
   const c = await one('select * from conversations where id = $1', [conversationId]);
   if (!c || c.stage === 'stopped' || c.control === 'human' || (c.state as State).done.includes(action)) return;
-  const s = (await one('select * from shipments where tenant_id = $1 and awb = $2', [c.tenant_id, c.awb]))!;
+  const s = (await shipmentOf(c.tenant_id, c.awb))!;
   const d = afterWrite(c.state, action);
   await finishTurn(c, d, c.language);
   await q('update conversations set human_reason = null where id = $1', [c.id]);
@@ -221,7 +227,7 @@ export async function deskAction(id: string, input: { type: string; text?: strin
   const c = await lock(id);
   if (!c) return { error: 'Conversation not found' };
   try {
-    const s = (await one('select * from shipments where tenant_id = $1 and awb = $2', [c.tenant_id, c.awb]))!;
+    const s = (await shipmentOf(c.tenant_id, c.awb))!;
     const state = c.state as State;
     if (input.type === 'takeover') {
       await q("update conversations set control = 'human' where id = $1", [id]);

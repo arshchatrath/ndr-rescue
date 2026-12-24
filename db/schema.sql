@@ -112,3 +112,6 @@ create table if not exists rate_hits (
   at timestamptz not null default now()
 );
 create index if not exists rate_hits_bucket on rate_hits (bucket, at);
+-- Voice call after an unanswered reminder: ringing, answered, missed or ended.
+alter table conversations add column if not exists call text check (call in ('ringing', 'answered', 'missed', 'ended'));
+alter table conversations add column if not exists call_at timestamptz;

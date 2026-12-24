@@ -1,8 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export function LoginForm({ demo }: { demo: { user: string; password: string } | null }) {
-  const [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [error, setError] = useState(''), [busy, setBusy] = useState(true);
+  useEffect(() => setBusy(false), []); // until then a click would send the form the old way, with the password in the address bar
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
