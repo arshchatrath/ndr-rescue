@@ -20,7 +20,7 @@ await new Promise((r) => gnani.once('listening', r));
 process.env.GNANI_URL = `http://127.0.0.1:${gnani.address().port}`;
 process.env.GNANI_API_KEY = 'test';
 process.env.AI_OFF = '1';
-delete process.env.ANTHROPIC_API_KEY; delete process.env.VERCEL_OIDC_TOKEN; delete process.env.AI_GATEWAY_API_KEY;
+delete process.env.GROQ_API_KEY; delete process.env.LOCAL_LLM_URL;
 
 const { openLab } = await import('../eval/harness.mjs');
 const { one, q } = await import('../lib/db.ts');
@@ -63,7 +63,7 @@ test('a booking made by voice is read back, saved once, and the call ends', asyn
 });
 
 test('STOP works by voice, also in mixed scripts', async () => {
-  for (const t of ['Stop मुझे message मत भेजो।', 'message भेजना बंद करो', 'स्टॉप', 'எனக்கு message அனுப்பாதீங்க']) assert.ok(isStop(t), t);
+  for (const t of ['Stop मुझे message मत भेजो।', 'message भेजना बंद करो', "Lose my number. I don't want to hear from you", 'स्टॉप', 'எனக்கு message அனுப்பாதீங்க']) assert.ok(isStop(t), t);
   for (const t of ['message मिला, कल आना', 'मुझे message भेजो', 'பார்சல் அனுப்புங்கள்']) assert.ok(!isStop(t), t);
   const c = await lab.start();
   await ring(c.id, 'test'); await answer(c.id);

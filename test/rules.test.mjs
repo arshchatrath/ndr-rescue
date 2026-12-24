@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { checkSlot, clock } = await import('../lib/clock.ts');
-const { isStop, findDate } = await import('../lib/rules.ts');
+const { isStop, findDate, findSlot } = await import('../lib/rules.ts');
 const { REPLIES, breaksPromiseRule } = await import('../lib/replies.ts');
 const { decide, newState } = await import('../lib/decide.ts');
 const { findAddress } = await import('../lib/privacy.ts');
@@ -54,6 +54,10 @@ test('dates: rejected days, counted days and ordinals', () => {
     ['in two days', '2026-12-23'], ['दो दिन बाद शाम को', '2026-12-23'], ['Out of station till Wednesday. Thursday evening works', '2026-12-24'], ['the 23rd please', '2026-12-23'],
     ['tomorrow, no problem', '2026-12-22'], ['3rd floor, MG Road', null], ['tomorrow or Wednesday', null],
   ]) assert.equal(findDate(text), date, text);
+});
+
+test('"any time after 5" means the evening, not any time', () => {
+  for (const [text, slot] of [['any time after 5 that day', 'evening'], ['any time is fine', 'any'], ['by 5 Hill Road', null], ['before 10 please', 'morning']]) assert.equal(findSlot(text), slot, text);
 });
 
 test('an address spoken without commas still splits into street and landmark', () => {

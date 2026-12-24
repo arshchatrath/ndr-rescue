@@ -34,9 +34,11 @@ flowchart LR
 
 ## Three readers, in order
 
-1. **Claude.** If the key is refused we stop trying it for 10 minutes, so customers do not wait.
-2. **A stand-in:** Gnani's Evon model, or your own server through `LOCAL_LLM_URL`. It is asked only when the rules have no clear answer, because the free quota is small. A date it returns is dropped unless the message really asks for a day.
+1. **Groq**, with an open model (gpt-oss-120b, then the smaller 20b). Limits are counted per model.
+2. **Gnani's Evon**, on the same key as the voice calls.
 3. **The rules.** On new wording they understand about half of messages. When they do not, they ask again and save nothing.
+
+A model that is out of its free limit is skipped until the time it gives us, so customers do not wait. No model is asked when the rules already have a clear day and time. A date from a model is dropped unless the message really asks for a day. Setting `LOCAL_LLM_URL` replaces both with your own server, so messages stay in-house.
 
 ## The voice call
 

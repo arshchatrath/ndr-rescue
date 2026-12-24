@@ -52,8 +52,8 @@ POST /api/eval/conversations/{id}/messages   {"text": "kal shaam ko aa jao"}
 | Reminder, then handover when a customer is silent | Working |
 | Automated voice call after an unanswered reminder | Working in the browser on `/try`. It speaks, listens and books. **It does not ring real phones**: the pilot has no phone line, so live shipments go from the reminder to a person |
 | Brand tone, allowed actions and languages | Working, tested. Formal tone covers the whole chat |
-| AI reading of messages | Claude is built in but **not yet tested**, because its credit is not active. Until then Gnani's model stands in, and the rules answer if that fails too |
-| Own model server (`LOCAL_LLM_URL`) | Built, tested only against a stand-in server |
+| AI reading of messages | Working, on free limits only. Groq first, then Gnani, then our own rules |
+| Own model server (`LOCAL_LLM_URL`) | Built, tested only against a fake model server |
 | Real WhatsApp messages | Not built. `/try` stands in for it |
 
 ## Test results, 24 December 2026
@@ -62,11 +62,17 @@ A chat counts as correct only if the right thing, and nothing else, was written 
 
 **New chats, scored before any fix was made for them.** This is the fair guide to how it does on messages it has not seen.
 
-| Set | Rules only | With the stand-in AI |
-|---|---|---|
-| First blind set, 40 chats | 24 (60%) | 38 (95%) |
-| Second blind set, 30 chats | 15 (50%) | 28 (93%) |
-| Third blind set, 30 chats | 15 (50%) | 24 (80%) |
+| Set | Rules only | With AI | Which AI |
+|---|---|---|---|
+| First blind set, 40 chats | 24 (60%) | 38 (95%) | Gnani Evon |
+| Second blind set, 30 chats | 15 (50%) | 28 (93%) | Gnani Evon |
+| Third blind set, 30 chats | 15 (50%) | 24 (80%) | Gnani Evon |
+| Fourth blind set, 30 chats | 13 (43%) | 26 (87%) | Groq gpt-oss-120b |
+| Fourth blind set, 30 chats | 13 (43%) | 25 (83%) | Groq gpt-oss-20b |
+
+One Groq miss saved a wrong slot: "any time after 5" was booked for the afternoon after the customer said yes to it. That bug was in our rules and is fixed. In the live app a model that hits its limit hands over to the next one; these runs used one model at a time.
+
+Free limits seen on our account: 100 requests a day for each Groq model, and 100,000 tokens a day on Gnani. Clear messages never use them, because the rules answer those.
 
 In the third set, two of the AI misses came from cut-off model answers and two from times or prices read as house numbers. Those are fixed, and the set now scores 30 of 30, but it is no longer blind. One answer in our key was also too strict and was corrected.
 
@@ -88,8 +94,8 @@ The "Simulated" chats on the desk are our own test messages with invented custom
 
 | Where | What was used |
 |---|---|
-| In the product | Claude Opus 5.6 labels customer messages. It gets masked text only, and never writes to a customer or to the TMS |
-| In the product | Gnani speaks and writes down the voice calls, and its Evon model labels masked messages while Claude is unavailable |
+| In the product | OpenAI's open gpt-oss models on Groq label customer messages, and Gnani's Evon does when Groq is out. They get masked text only, and never write to a customer or to the TMS |
+| In the product | Gnani speaks the voice calls and writes down what the caller says |
 | Building it | Claude Code (Claude Opus 5.6) wrote most of the code, tests, screens and documents in this repo, from my instructions and decisions |
 | Test chats | All chats in `eval/*.json`, blind sets included, were written with Claude Code |
 | Checks | Automated tests, the evals above, and two live chats compared with the TMS record |

@@ -38,7 +38,7 @@ const STOP_MESSAGES = [
   /\b(?:don'?t|do not|never)\s+(?:message|text|msg|contact|send me (?:any )?(?:more )?(?:messages?|msgs?|texts?))\b/i,
   /\b(?:unsubscribe|opt me out|opt out|remove (?:me|my number)|take (?:me|my number) off)\b/i,
   /\bno more (?:messages?|msgs?|texts?)\b/i,
-  /\b(?:never|don'?t|do not|stop)\s+writ(?:e|ing) to me\b|\bdelete my number\b|\b(?:don'?t|do not) want (?:any |your |these |more )*(?:messages?|msgs?|texts?)\b/i,
+  /\b(?:never|don'?t|do not|stop)\s+writ(?:e|ing) to me\b|\b(?:delete|lose) my number\b|\b(?:don'?t|do not) want to hear from you\b|\b(?:don'?t|do not) want (?:any |your |these |more )*(?:messages?|msgs?|texts?)\b/i,
   /(?:message|msg|sms|मैसेज|मेसेज|संदेश)\p{L}*\s*(?:nahi+n?|नहीं|नही)\s*(?:chahiye|चाहिए)/iu,
   // Speech to text mixes scripts, for example "Stop मुझे message मत भेजो".
   /(?:message|msg|sms|मैसेज|मेसेज|संदेश)\p{L}*\s*(?:mat|मत|na|न|band|बंद|stop|स्टॉप)\s*(?:bhej|kar|भेज|कर)/iu,
@@ -51,7 +51,7 @@ const STOP_MESSAGES = [
 /** Legal rule, so it is code and runs before anything else. "Stop wasting my time" is anger, not an opt-out. */
 export const isStop = (text: string) => STOP_ALONE.test(text) || STOP_MESSAGES.some((r) => r.test(text));
 
-export const PROMISE = words(String.raw`discounts?|refund\w*|cash\s?back|money back|free(?: delivery| shipping)?|coupon|waive\w*|compensat\w+|\d+\s?% ?(?:off)?|knock (?:off )?(?:rs\.? ?|₹)?\d+(?: off)?|(?:rs\.?|₹)?\s?\d+\s?(?:rs|rupees|rupaye|bucks)?\s?(?:off|less)|sasta|paise (?:wapas|kam)|kam kar\w*|कम कर\p{L}*|छूट|डिस्काउंट|रिफंड|पैसे वापस|मुफ्त|मुफ़्त|தள்ளுபடி\p{L}*|இலவச\p{L}*|பணத்தை?\s*திரும்ப\p{L}*|ரீஃபண்ட்`);
+export const PROMISE = words(String.raw`discounts?|refund\w*|cash\s?back|money back|free(?: delivery| shipping)?|coupon|waive\w*|compensat\w+|\d+\s?% ?(?:off)?|knock (?:off )?(?:rs\.? ?|₹)?\d+(?: off)?|(?:rs\.?|₹)?\s?\d+\s?(?:rs|rupees|rupaye|bucks|रुपये)?\s?(?:off|less|kam|कम)(?![\p{L}\p{M}])|sasta|paise (?:wapas|kam)|kam kar\w*|कम कर\p{L}*|छूट|डिस्काउंट|रिफंड|पैसे वापस|मुफ्त|मुफ़्त|தள்ளுபடி\p{L}*|இலவச\p{L}*|பணத்தை?\s*திரும்ப\p{L}*|ரீஃபண்ட்`);
 const NOT_ORDERED = /(?:never|didn'?t|did not|haven'?t|not)\s+(?:\w+\s+)?(?:order(?:ed)?|placed?)\b|not my (?:order|parcel)|order\s+(?:hi\s+|ही\s+)?(?:nahi|nahin|nai|नहीं|नही)|(?:ऑर्डर|आर्डर)\s*(?:ही\s*)?(?:नहीं|नही)|(?:mangwaya|mangaya|म[ँं]गवाया|म[ँं]गाया)\s*(?:hi\s*|ही\s*)?(?:nahi|nahin|नहीं|नही)|(?:ஆர்டர்)\s*(?:\p{L}+\s*)?(?:செய்யவில்லை|பண்ணல\p{L}*|போடல\p{L}*|(?:போடவே?|செய்யவே)\s*இல்லை)/iu;
 const RETURN = words(String.raw`cancel\w*|return(?: it)?|send (?:it )?back|take (?:it )?back|(?:don'?t|do not|no longer) (?:want|need|send|deliver)|not interested|not needed|not taking it|no need|wapas|vapas|nahi+ (?:chahiye|lena)|nahin lena|nahin chahiye|mat bhej\w*|radd|रद्द|वापस|(?:नहीं|नही) (?:चाहिए|लेना)|वापिस|कैंसिल|कैंसल|தேவையில்லை|தேவை இல்லை|வேண்டாம்|ரத்து\p{L}*|திருப்பி\p{L}*|கேன்சல்`);
 const PREPAID = words(String.raw`upi|online|prepaid|(?:pay(?:ment)? )?link|gpay|google pay|phone ?pe|paytm|(?:debit |credit |by )card|card se|net ?banking|pay now|ऑनलाइन|यूपीआई|लिंक|फ़ोन ?पे|फोन ?पे|फ़ोन ?पे|गूगल ?पे|जीपे|पेटीएम|कार्ड|ஆன்லைன\p{L}*|ஆன்லைனில்|யுபிஐ|லிங்க்|ஜிபே\p{L}*|போன்பே\p{L}*`);
@@ -59,7 +59,7 @@ const DELIVERED = words(String.raw`already (?:received|delivered|got)(?! (?:the 
 const HUMAN = words(String.raw`human|real person|agent|customer care|call me|talk to|speak to|baat kar\w*|insaan|बात कर\p{L}*|பேச வேண்டும்|மனிதர்`);
 // "Bewakoof" is one of the brands, so it is not on this list.
 const ABUSE = words(String.raw`idiots?|useless|worst|go to hell|stupid|fools?|rubbish|nonsense|shut up|bloody|fuck\w*|shit|bastards?|scammers?|bekaar|bekar|bakwas|pagal|ghatiya|chor|chutiy\w*|harami\w*|nikamm\w*|nalayak|saale|saala|kutt\w+|dimaag mat|dimag mat|बेकार|बकवास|पागल|घटिया|चोर|परेशान मत|दिमाग मत|निकम्म\p{L}*|பயனற்ற\p{L}*|முட்டாள்\p{L}*|தொல்லை\p{L}*`);
-const OFF_TOPIC = words(String.raw`cricket|match|score|ipl|weather|mausam|joke|movie|song|politics|election|modi|who won|prime minister|president|capital of|homework|poem|recipe|मैच|क्रिकेट|मौसम|गाना|चुटकुला|மேட்ச்|கிரிக்கெட்|வானிலை|பாட்டு`);
+const OFF_TOPIC = words(String.raw`cricket|world cup|match|score|ipl|weather|mausam|will it rain|barish hogi|बारिश होगी|joke|movie|song|politics|election|modi|who won|prime minister|president|capital of|homework|poem|recipe|मैच|क्रिकेट|मौसम|गाना|चुटकुला|மேட்ச்|கிரிக்கெட்|வானிலை|பாட்டு`);
 /** Shopping questions, such as "recommend a good phone". A phone number is not one. */
 const SHOPPING = /(?:recommend|suggest|best|good|accha|achha|badhiya|अच्छा|बढ़िया|நல்ல)\s.{0,20}(?:phone|mobile|laptop|tv|movie|restaurant|hotel|bike|फोन|फ़ोन|मोबाइल|போன்|மொபைல்)(?!\s*(?:number|no\b))|\bbook\s+(?:me\s+)?(?:an?\s+)?(?:cab|taxi|flight|train|ticket|hotel|table)\b/iu;
 const QUESTION = words(String.raw`who (?:are|is)|which (?:order|parcel|item|product)|what (?:is|order|item|parcel)|how much|kaun (?:sa|ho|hai)|kitna|kitne|kya hai|कौन सा|कौन|कितना|कितने|क्या है|எவ்வளவு|எந்த|யார்|என்ன`);
@@ -118,10 +118,10 @@ export function datesIn(text: string): string[] {
 export const findDate = (text: string): string | null => { const all = datesIn(text); return all.length === 1 ? all[0] : null; };
 
 const SLOT_WORDS: [RegExp, Slot | 'any'][] = [
-  [words(String.raw`any ?time|whole day|all day|any slot|kabhi bhi|pura din|कभी भी|पूरे दिन|எப்போது வேண்டுமானாலும்|எப்ப வேணாலும்`), 'any'],
+  [words(String.raw`any ?time(?!\s+(?:after|before|between))|whole day|all day|any slot|kabhi bhi|pura din|कभी भी|पूरे दिन|எப்போது வேண்டுமானாலும்|எப்ப வேணாலும்`), 'any'],
   [words(String.raw`mornings?|before noon|first half|forenoon|subah|savere|सुबह|सवेरे|காலை\p{L}*|kaalai\w*`), 'morning'],
   [words(String.raw`afternoons?|(?<!before )noon|lunch\s?time|lunch|second half|dopahar|dupahar|dopeher|दोपहर|மதியம்|மதிய\p{L}*|பிற்பகல்|madhiyam`), 'afternoon'],
-  [words(String.raw`evenings?|after (?:office|work)(?: hours)?|office ke baad|shaa?m|nights?|tonight|raat|शाम|रात|மாலை\p{L}*|சாயங்கால\p{L}*|சாயந்தர\p{L}*|இரவு|maalai\w*|saaya\w+`), 'evening'],
+  [words(String.raw`evenings?|after (?:office|work)(?: hours)?|office ke baad|shaa?m|nights?|tonight|raat|शाम|रात|மாலை\p{L}*|சாயங்கால\p{L}*|சாயந்தர\p{L}*|சாயந்திர\p{L}*|இரவு|maalai\w*|saaya\w+`), 'evening'],
 ];
 export function findSlot(text: string): Slot | 'any' | null {
   const found = new Set(SLOT_WORDS.filter(([re]) => re.test(text)).map(([, s]) => s));
@@ -129,7 +129,7 @@ export function findSlot(text: string): Slot | 'any' | null {
   if (found.size) return null;
   // "after 6" has no unit, so it only counts right after these words and never in front of a house or a date.
   const m = text.match(/(?<!\d)(\d{1,2})(?::\d\d)?\s*(am|pm|baje|bje|बजे|o'?clock|மணி)/iu)
-    ?? text.match(/\b(?:after|around|by|before)\s+(\d{1,2})()(?![\d/:-]|\s*(?:st|nd|rd|th|days?|weeks?|hours?|minutes?|mins?|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|[A-Z]))/i);
+    ?? text.match(/\b(?:after|around|by|before)\s+(\d{1,2})()(?![\d/:-]|\s*(?:(?:st|nd|rd|th)\b|days?|weeks?|hours?|minutes?|mins?|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|(?!(?:that|on|in|today|tomorrow|please|is|would|works?)\b)[A-Z]))/i);
   if (!m) return null;
   let h = Number(m[1]);
   if (h > 23) return null;

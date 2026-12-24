@@ -17,8 +17,6 @@
     "db:setup": "node --experimental-strip-types --no-warnings scripts/db-setup.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
-    "@vercel/oidc": "^6.0.8",
     "next": "^16.5.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",

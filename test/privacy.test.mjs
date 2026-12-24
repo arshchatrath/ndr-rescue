@@ -11,8 +11,9 @@ const ai = http.createServer(async (req, res) => {
   res.writeHead(400, { 'content-type': 'application/json' }).end('{"type":"error","error":{"type":"invalid_request_error","message":"no"}}');
 });
 await new Promise((r) => ai.listen(0, '127.0.0.1', r));
-process.env.ANTHROPIC_API_KEY = 'test-key';
-process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${ai.address().port}`;
+delete process.env.GNANI_API_KEY; delete process.env.LOCAL_LLM_URL;
+process.env.GROQ_API_KEY = 'test-key';
+process.env.GROQ_URL = `http://127.0.0.1:${ai.address().port}`;
 const errors = [];
 console.error = (...a) => errors.push(a.join(' '));
 

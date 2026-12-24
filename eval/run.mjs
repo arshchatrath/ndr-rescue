@@ -1,4 +1,4 @@
-// npm run eval -- <file.jsonl | file.json> [--ai] [--limit N] [--shard 1/4] [--every K] [--min PERCENT] [--out FILE]
+// npm run eval -- <file.jsonl | file.json> [--ai] [--limit N] [--shard 1/4] [--pace MS] [--every K] [--min PERCENT] [--out FILE]
 import { readFile, writeFile } from 'node:fs/promises';
 
 const args = process.argv.slice(2);
@@ -21,6 +21,7 @@ const tally = {}, failures = [];
 const queue = [...cases];
 await Promise.all(Array.from({ length: args.includes('--ai') ? Number(flag('--parallel') ?? 6) : 1 }, async () => {
   for (let c; (c = queue.shift()); ) {
+    if (flag('--pace')) await new Promise((ok) => setTimeout(ok, Number(flag('--pace'))));
     const why = await runCase(lab, c).catch((e) => `crashed: ${e.message}`);
     for (const k of ['all', `language ${c.language}`, `expected ${c.gold.action}`]) {
       tally[k] ??= { ok: 0, of: 0 };
