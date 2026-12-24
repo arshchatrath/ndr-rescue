@@ -1,0 +1,86 @@
+import { one, q } from './db.ts';
+import { digest } from './crypto.ts';
+import { Tms, TmsRejected, TmsUnavailable, type ShipmentView } from './tms.ts';
+
+export type Action = 'reattempt' | 'address' | 'prepaid' | 'rto' | 'opt_out';
+export type WriteResult = { ok: true } | { ok: false; why: 'conflict' | 'rejected' | 'pending'; code?: string };
+
+const PATH: Record<Action, string> = { reattempt: 'reattempt', address: 'address', prepaid: 'payment-mode', rto: 'rto', opt_out: 'opt-out' };
+// A re-attempt and a return share one place in the table. The TMS would accept both; the database will not.
+const groupOf = (a: Action) => (a === 'reattempt' || a === 'rto' ? 'final' : a);
+
+export const logEvent = (tenantId: string, awb: string, kind: string, detail = '') =>
+  q('insert into events (tenant_id, awb, kind, detail) values ($1, $2, $3, $4)', [tenantId, awb, kind, detail]);
+
+export function describe(action: Action, body: Record<string, any>) {
+  if (action === 'reattempt') return `Re-attempt ${body.date} ${body.slot}`;
+  if (action === 'address') return `Address updated, pincode ${body.pincode}`;
+  if (action === 'prepaid') return 'Switched to prepaid, TMS sends the link';
+  if (action === 'rto') return `Return confirmed: ${body.reason}`;
+  return 'Opted out of messages';
+}
+
+/**
+ * Writes one outcome to the TMS exactly once.
+ * 1. Save the intent first. The unique row means two servers can never both start a booking.
+ * 2. Send it with a key made from the NDR and the content, so every retry carries the same key.
+ * 3. If we run out of time the row stays pending and the background tick finishes it with that key.
+ */
+export async function writeOnce(
+  s: { tenant_id: string; awb: string; ndr_id: string }, action: Action, body: Record<string, unknown>,
+  conversationId: string | null, deadlineMs?: number,
+): Promise<WriteResult> {
+  const grp = groupOf(action);
+  const idem = `${s.ndr_id}:${action}:${digest(body)}`;
+  const claimed = await one(
+    `insert into tms_writes (tenant_id, awb, ndr_id, conversation_id, grp, action, body, idem_key) values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)
+     on conflict (tenant_id, ndr_id, grp) do update set action = excluded.action, body = excluded.body, idem_key = excluded.idem_key, status = 'pending', error = null
+       where tms_writes.status = 'rejected'
+     returning id`,
+    [s.tenant_id, s.awb, s.ndr_id, conversationId, grp, action, JSON.stringify(body), idem],
+  );
+  if (!claimed) {
+    const old = await one('select idem_key, status from tms_writes where tenant_id = $1 and ndr_id = $2 and grp = $3', [s.tenant_id, s.ndr_id, grp]);
+    if (old?.idem_key !== idem) return { ok: false, why: 'conflict' };
+    if (old.status === 'done') return { ok: true };
+  }
+  return send(s, action, body, idem, deadlineMs);
+}
+
+async function send(s: { tenant_id: string; awb: string; ndr_id: string }, action: Action, body: Record<string, unknown>, idem: string, deadlineMs?: number): Promise<WriteResult> {
+  const note = (kind: string, detail: string) => logEvent(s.tenant_id, s.awb, kind, detail);
+  const tms = new Tms(s.tenant_id, { deadlineMs, onRetry: (d) => note('tms_retry', d) });
+  const settle = (status: string, error: string | null = null) =>
+    one(`update tms_writes set status = $1, error = $2, done_at = now() where tenant_id = $3 and idem_key = $4 and status = 'pending' returning id`, [status, error, s.tenant_id, idem]);
+  try {
+    const view: ShipmentView = await tms.call('POST', `/v1/shipments/${encodeURIComponent(s.awb)}/${PATH[action]}`, body, idem);
+    const first = await settle('done');
+    await q('update shipments set status = $3, next_attempt = $4::jsonb, address = $5::jsonb, payment_mode = $6, payment_link = $7, opted_out = $8 where tenant_id = $1 and awb = $2',
+      [s.tenant_id, s.awb, view.status, JSON.stringify(view.next_attempt), JSON.stringify(view.address), view.payment_mode, view.payment_link ?? null, view.opted_out]);
+    if (first) await note('tms_write', `${describe(action, body)}. Confirmed by TMS`);
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof TmsRejected) {
+      await settle('rejected', e.code);
+      await note('tms_rejected', `TMS refused: ${e.code}`);
+      return { ok: false, why: 'rejected', code: e.code };
+    }
+    if (!(e instanceof TmsUnavailable)) throw e;
+    await note('tms_pending', 'TMS did not answer in time. Will retry with the same key');
+    return { ok: false, why: 'pending' };
+  }
+}
+
+/** Finishes writes that a request had to give up on. Returns the ones that are now settled. */
+export async function finishPending(tenantId: string, deadlineMs: number) {
+  const rows = await q(
+    `select * from tms_writes where tenant_id = $1 and status = 'pending' and created_at < now() - interval '2 minutes' order by id limit 10`, [tenantId]);
+  const settled: { row: any; result: WriteResult }[] = [];
+  const end = Date.now() + deadlineMs;
+  for (const row of rows) {
+    if (Date.now() > end) break;
+    const result = await send(row as any, row.action, row.body, row.idem_key, end - Date.now());
+    if (result.ok || result.why === 'rejected') settled.push({ row, result });
+  }
+  return settled;
+}
