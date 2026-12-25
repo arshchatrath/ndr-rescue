@@ -29,7 +29,7 @@ Pilot: failure is read from the TMS, the customer is messaged, a fix is agreed a
 | Re-attempt success rate | Not given, to be measured in week 1 | Above 70% |
 | First contact after a failure | Often after the return is marked | Within 30 minutes |
 | Median time to resolve | Not given | Under 2 hours |
-| AI cost per rescued parcel | None | Under Rs 10 |
+| Cost per rescued parcel, AI and messages | None | Under Rs 10 |
 | Double bookings | At least one last quarter | Zero |
 
 The sandbox never reports a completed delivery. So the console measures "fix saved in the TMS", which is an early signal and not proof of a delivery.

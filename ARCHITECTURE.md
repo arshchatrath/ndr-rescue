@@ -1,6 +1,6 @@
 # Architecture
 
-**One idea: the AI understands, the code decides.** The AI labels a message. It cannot write to the TMS, choose what is allowed, or write to a customer.
+**One idea: the AI labels, the code decides.** Clear messages are read by our own rules, and the AI is asked about the rest. It cannot write to the TMS, choose what is allowed, or write to a customer.
 
 ```mermaid
 flowchart LR
@@ -26,10 +26,10 @@ flowchart LR
 
 1. `agent.ts` locks the conversation, so two messages cannot be handled at once.
 2. `rules.ts` checks for STOP. This is a legal rule, so no AI is involved.
-3. `privacy.ts` looks for an address or pincode. If it finds one, the AI is not called at all.
-4. Otherwise names, phone numbers and places are masked, and `ai.ts` returns five labels: intent, language, date, slot, and whether a promise was asked for.
+3. `privacy.ts` looks for an address or pincode. If it finds one, the AI is not called at all. A new pincode brings its own city, and a region we cannot name goes to a person.
+4. If the rules see one clear day and time, and no "not" or word for yesterday, they answer. Otherwise names, phone numbers and places are masked, and `ai.ts` returns five labels: intent, language, date, slot, and whether a promise was asked for.
 5. `decide.ts` turns the state plus the labels into the next step. It is a pure function: no network, no database, no AI.
-6. The details are read back. Only a yes leads to a write.
+6. The details are read back. Only a yes leads to a write. For a return, an unclear yes is asked again, because a return cannot be undone.
 7. `writes.ts` saves the outcome once. The customer hears "booked" only after the TMS says so.
 
 ## Three readers, in order
@@ -51,7 +51,7 @@ It rings in the browser on `/try` only. For real phones, a telephony provider wo
 A retry is only safe if the TMS can recognise it, and the TMS does not stop us from booking twice with two keys. So there are two guards:
 
 - **Our database.** `tms_writes` is unique on parcel and group. Booking and return share the group `final`, so only one can exist, even with two servers or two clicks.
-- **Their idempotency key.** It is built from the NDR id, the action and the content. Every retry sends the same key.
+- **Their idempotency key.** It is built from the NDR id, the action and the content. Every retry sends the same key. If a customer corrects a saved address, the correction gets a number in its key, or the TMS would replay the old answer.
 
 If the TMS stays silent, the row stays `pending`, the customer is told we are still confirming, and the tick finishes it with the same key.
 
@@ -81,13 +81,15 @@ Vercel runs many copies of the app, so a counter in memory would be wrong. The l
 | Rules read addresses, not the AI | Addresses stay with us | An unusual address may take an extra question |
 | No change after booking | No double courier runs | A person handles the change |
 | Refreshing every few seconds instead of a live socket | Simple, works on free hosting | A few seconds of delay |
-| Polling only the first and last page after the first full sync | 2 calls instead of 40 | Assumes new failures appear at one end of the list |
-| GitHub Actions as the scheduler | Free | Runs can be late, so an open desk also starts one after 15 minutes |
+| After the first full sync, reading inwards from both ends of the list until a page has nothing new | 2 calls on a quiet round instead of 40 | Assumes new failures appear at an end. If a round runs out of time, the next one walks every page |
+| GitHub Actions as the scheduler | Free | In practice runs came hours apart. An open desk or a visitor also starts one after 15 minutes, and the desk warns when nothing ran for 20. A pilot needs an outside scheduler |
 
 ## Known limits
 
 - On a voice call, Gnani receives the caller's audio and every sentence we speak, and that includes the address when it is read back. Only the text sent to a model for labelling is masked.
-- Masking free text is never perfect. A place name with no number and no word like "road" or "nagar" can reach the AI. When we ask for an address, the answer is never sent to the AI.
+- Anyone with the public test login can change brand settings. The grader's chats ignore those settings.
+- STOP covers all brands on live parcels with that phone. The TMS is told for the parcel where it was said.
+- Masking free text is never perfect. A place name with no number and no word like "road" or "nagar", or an uncommon way to give a name, can reach the AI. When we ask for an address, the answer is never sent to the AI.
 - Customer details are stored in Postgres in plain form, because the desk needs them. A production version needs field encryption and a deletion policy.
 - There is one shared desk login. A real rollout needs a login per person.
 - A Hindi sentence with an unlisted opt-out phrase depends on the AI to spot it.

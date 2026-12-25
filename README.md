@@ -47,7 +47,7 @@ POST /api/eval/conversations/{id}/messages   {"text": "kal shaam ko aa jao"}
 | Four languages, and switching between them | Working. Hindi and Tamil wording still needs a fluent reader |
 | No double booking after retries, lost replies or double clicks | Working, tested against a fake TMS that loses replies |
 | 30 calls a minute limit, shared by all servers | Working |
-| Desk: live list, takeover, booking, timeline | Working |
+| Desk: live list with search, takeover, booking, address correction, payment link, return, and a timeline with every bot reply | Working |
 | Metrics and brand settings | Working |
 | Reminder, then handover when a customer is silent | Working |
 | Automated voice call after an unanswered reminder | Working in the browser on `/try`. It speaks, listens and books. **It does not ring real phones**: the pilot has no phone line, so live shipments go from the reminder to a person |
@@ -70,6 +70,8 @@ A chat counts as correct only if the right thing, and nothing else, was written 
 | Fourth blind set, 30 chats | 13 (43%) | 26 (87%) | Groq gpt-oss-120b |
 | Fourth blind set, 30 chats | 13 (43%) | 25 (83%) | Groq gpt-oss-20b |
 
+The bot and the AI model changed between these sets, so 116 of 130 is a sum of four first tries and not one score for today's version.
+
 One Groq miss saved a wrong slot: "any time after 5" was booked for the afternoon after the customer said yes to it. That bug was in our rules and is fixed. In the live app a model that hits its limit hands over to the next one; these runs used one model at a time.
 
 Free limits seen on our account: 100 requests a day for each Groq model, and 100,000 tokens a day on Gnani. Clear messages never use them, because the rules answer those.
@@ -88,7 +90,13 @@ The spoken set first scored 30 of 40. Part of the gain is a fairer address check
 
 The client's samples are not in this repo.
 
+**25 December: a review.** A separate AI agent was told to act as a strict judge and find every fault. It found 42, among them "no, don't cancel it" returning a parcel. Its messages are now in `test/tricky.test.mjs`, and the scheduler faults are in `test/tick.test.mjs`. Both the review and the blind sets were written with an AI, so real Hindi and Tamil speakers may still find gaps.
+
 The "Simulated" chats on the desk are our own test messages with invented customers, played against the fake TMS.
+
+## Background checks
+
+`POST /api/tick` looks for new failures, sends reminders and finishes late saves. GitHub Actions should call it every 15 minutes, but in practice its runs came hours apart. An open desk or a visitor on `/try` also starts a round when the last one is over 15 minutes old. The desk shows a red line when nothing has run for 20 minutes. For a pilot, point any outside scheduler at the same address every 5 minutes, with the header `Authorization: Bearer <CRON_SECRET>`.
 
 ## AI usage log
 
