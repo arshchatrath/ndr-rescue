@@ -1,5 +1,5 @@
 import { handleCustomer } from '@/lib/agent';
-import { allow, fail } from '@/lib/auth';
+import { bodyOf, allow, fail } from '@/lib/auth';
 import { one } from '@/lib/db';
 import { conversationDetail } from '@/lib/desk';
 import { followUp } from '@/lib/tick';
@@ -16,7 +16,7 @@ export async function GET(_: Request, { params }: Ctx) {
 }
 export async function POST(req: Request, { params }: Ctx) {
   const { id } = await params;
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   const text = typeof b.text === 'string' ? b.text.trim().slice(0, 500) : '';
   if (!text) return fail(400, 'Write a message first');
   if (!(await isTry(id))) return fail(404, 'No such chat');

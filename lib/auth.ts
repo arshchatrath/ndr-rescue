@@ -26,10 +26,12 @@ export async function opsPage() {
 
 /** Small limiter for public pages. Counts first, then records. */
 export async function allow(bucket: string, max: number, minutes: number) {
-  const { n } = (await one(`select count(*)::int as n from rate_hits where bucket = $1 and at > now() - $2 * interval '1 minute'`, [bucket, minutes]))!;
-  if (n >= max) return false;
-  await q('insert into rate_hits (bucket) values ($1)', [bucket]);
-  return true;
+  return !!(await one(`insert into rate_hits (bucket) select $1 where (select count(*) from rate_hits where bucket = $1 and at > now() - $2 * interval '1 minute') < $3 returning bucket`, [bucket, minutes, max]));
 }
 export const ipOf = (req: Request) => hash(req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'local');
 export const fail = (status: number, error: string) => Response.json({ error }, { status });
+/** The request body as an object. Broken JSON, null or a list becomes an empty one, and then each route's own checks answer. */
+export const bodyOf = async (req: Request): Promise<Record<string, any>> => {
+  const b = await req.json().catch(() => null);
+  return b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+};

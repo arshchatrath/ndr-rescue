@@ -1,4 +1,4 @@
-import { allow, fail } from '@/lib/auth';
+import { bodyOf, allow, fail } from '@/lib/auth';
 import { answer, hangUp, ring, takeTurn } from '@/lib/call';
 import { one } from '@/lib/db';
 import { conversationDetail } from '@/lib/desk';
@@ -22,7 +22,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     spoken = await takeTurn(id, new Blob([audio], { type: 'audio/wav' }), audio.byteLength / 32_000);
     if (!spoken) return fail(409, 'The call has ended');
   } else {
-    const b = await req.json().catch(() => ({}));
+    const b = await bodyOf(req);
     if (b.do === 'ring') {
       if (!(await allow(`ring:${id}`, 5, 60))) return fail(429, 'Enough calls for one chat. Start a new one.');
       if (!(await ring(id, 'Asked for a call'))) return fail(409, 'We cannot call about this parcel any more');

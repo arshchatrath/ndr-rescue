@@ -2,7 +2,7 @@ import { one, q } from './db.ts';
 import { decrypt, encrypt, hash } from './crypto.ts';
 
 export const tmsUrl = () => process.env.TMS_URL ?? 'https://d2fx6o52qv8n2b.cloudfront.net';
-// The TMS allows 30 calls a minute. We stop at 28, and background work stops at 15 so customers always go first.
+// The TMS allows 30 calls a minute. We stop at 28, and background work stops at 14 so customers always go first.
 const LIMIT = Number(process.env.TMS_RATE_LIMIT ?? 28);
 const BACKGROUND_LIMIT = Math.ceil(LIMIT / 2);
 const CALL_TIMEOUT_MS = 8_000;
