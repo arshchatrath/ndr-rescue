@@ -156,6 +156,8 @@ export async function understand(text: string, state: State, s: Row, conversatio
   const sure = rules.intent === 'reschedule' && !!rules.date && !!rules.slot && !doubtful(text);
   const lastQuestion = inEnglish(questionNow(state, s.reason_code)); // our own words, never the address we read back
   const ai = await readWithAi(masked, { conversationId, reason: s.reason_code, lastQuestion, sure });
+  // "Don't come tomorrow evening" is not a no to the parcel. Our rules know it is about the day.
+  if (ai && rules.intent === 'reschedule' && !rules.date && !rules.slot && (ai.intent === 'no' || ai.intent === 'unclear')) return { reading: rules, address: {} };
   return { reading: ai ? { ...ai, sure: (ai.intent === rules.intent && !!rules.sure) || !doubtful(text) } : rules, address: {} };
 }
 

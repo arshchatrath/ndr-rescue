@@ -71,7 +71,7 @@ test('addresses: the right city, corrections, and words that only look like one'
   for (const t of ['I am near the gate, come now', 'my order number is 45678, where is it?', 'I paid 12500 for this', 'My OTP is 123456']) assert.notEqual((await chat([t])).row.state.draft?.action, 'address', t);
   const lost = await chat(['my address is wrong', 'nahi pata'], { reason_code: 'ADDRESS_ISSUE' });
   assert.equal(lost.row.state.draft?.line1, undefined);
-  for (const t of ['The address is correct', 'everything is correct, address is right, courier did not come']) assert.equal((await chat([t], { reason_code: 'ADDRESS_ISSUE' })).row.state.ask, 'day', t);
+  for (const t of ['The address is correct', 'the address you have is fine, your courier never came', 'everything is correct, address is right, courier did not come']) assert.equal((await chat([t], { reason_code: 'ADDRESS_ISSUE' })).row.state.ask, 'day', t);
 });
 
 test('two requests in one message: payment first, the slot is kept', async () => {
