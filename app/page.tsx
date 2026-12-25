@@ -16,7 +16,7 @@ const REASONS = [
   ['FUTURE_DELIVERY_REQUESTED', 'Asked for later', 'open_future', 'The day they pick', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v2.5l2 1'],
 ] as const;
 const DESK = [
-  ['needs_human', 'Needs a person', 'Wants a discount', 'Kabir', 'Pune', 'Refused at the door', 'Hinglish', '2 min ago'],
+  ['needs_human', 'Needs a person', 'Asked for a discount twice', 'Kabir', 'Pune', 'Refused at the door', 'Hinglish', '2 min ago'],
   ['with_human', 'With a person', '', 'Meena', 'Chennai', 'Address problem', 'Tamil', '4 min ago'],
   ['fixed', 'Fix saved', '', 'Asha', 'Mumbai', 'Not reachable', 'English', '6 min ago'],
   ['waiting', 'Waiting for customer', '', 'Ravi', 'Delhi', 'Cash not ready', 'Hindi', '9 min ago'],
@@ -46,17 +46,17 @@ export default function Home() {
 
         <section className="band"><div className="wrap">
           <h2>One desk for every parcel the bot cannot settle</h2>
-          <p className="intro">Haggling, anger or an unclear reply goes to a person, with the whole chat and the reason. They can take over any chat, book the slot themselves, then hand it back.</p>
-          <div className="card frame"><table className="rows"><thead><tr><th>Status</th><th>Customer</th><th>Why it failed</th><th>Language</th><th className="num">Last activity</th></tr></thead><tbody>
+          <p className="intro">A second request for money off, an unclear reply, a wrong number or silence goes to a person, with the whole chat and the reason. They can take over any chat, book the slot themselves, then hand it back.</p>
+          <div className="card frame"><table className="rows"><caption>Example with invented customers</caption><thead><tr><th>Status</th><th>Customer</th><th>Why it failed</th><th>Language</th><th className="num">Last activity</th></tr></thead><tbody>
             {DESK.map(([s, label, why, name, city, reason, lang, at]) => <tr key={name} className={s}><td><span className={`pill ${s}`}>{label}</span>{why && <div className="small muted">{why}</div>}</td><td><b>{name}</b><div className="small muted">{city}</div></td><td>{reason}</td><td className="extra">{lang}</td><td className="num small muted nowrap">{at}</td></tr>)}
           </tbody></table></div>
         </div></section>
 
         <section className="close"><div className="wrap">
           <div className="two">
-            <div><h2>New test chats settled correctly</h2><p className="score" style={{ marginTop: 40 }}>116<small> of 130</small></p><p className="soft">Four sets of chats the bot had never seen, scored before any fix was made for them. A chat counts only if the right change, and nothing else, reached the courier system. Without the AI, our rules alone settled 67.</p>
+            <div><h2>New test chats settled correctly</h2><p className="score" style={{ marginTop: 40 }}>116<small> of 130</small></p><p className="soft">Four sets of chats the bot had never seen, each scored once, before any fix was made for it. The bot kept improving between the sets. A chat counts only if the right change, and nothing else, reached the courier system. Without the AI, our rules alone settled 67.</p>
               <div className="row"><a className="btn gold" href="/try">Start a chat</a><a className="btn ghost" href="/desk">Open the desk</a></div></div>
-            <ul className="never"><li>Nothing is saved until the customer says yes.</li><li>The AI only reads messages. Every reply is a sentence we wrote.</li><li>No discount, refund or free delivery is ever promised.</li><li>After STOP, nobody can message that customer again.</li></ul>
+            <ul className="never"><li>Nothing is saved until the customer says yes.</li><li>The AI only reads messages. Every reply is a sentence we wrote.</li><li>No discount, refund or free delivery is ever promised.</li><li>After STOP, every chat with that phone ends.</li></ul>
           </div>
           <footer className="foot"><span>A pilot for Dellivery. All customers, brands and orders are test data.</span><a href="https://github.com/arshchatrath/ndr-rescue">Read the code on GitHub</a></footer>
         </div></section>
