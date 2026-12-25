@@ -8,7 +8,7 @@ export type Stage = 'open' | 'confirm' | 'done' | 'closed' | 'stopped' | 'ops';
 export type Ask = 'day' | 'slot' | 'line1' | 'landmark' | 'pincode' | 'choice' | 'confirm' | 'opening' | null;
 export type Draft =
   | { action: 'reattempt'; date?: string; slot?: Slot }
-  | { action: 'address'; line1?: string; landmark?: string; pincode?: string }
+  | { action: 'address'; line1?: string; landmark?: string; pincode?: string; city?: string }
   | { action: 'prepaid' }
   | { action: 'rto'; reason: string };
 
@@ -21,6 +21,10 @@ export interface State {
   /** Fixes already written to the TMS in this conversation. */
   done: Action[];
   misses: number;
+  /** How often they asked for money off. The second time a person takes over. */
+  haggles?: number;
+  /** The phone belongs to someone else. We say sorry once and then stay quiet. */
+  wrongNumber?: boolean;
 }
 export const newState = (): State => ({ stage: 'open', ask: 'opening', draft: null, wish: null, done: [], misses: 0 });
 
@@ -30,6 +34,8 @@ export interface Facts {
   address: AddressParts;
   /** null when we could not ask the TMS. The write itself is still checked by the TMS. */
   pincodeOk: boolean | null;
+  /** The city of a new pincode, or null when it is in a region we cannot name. */
+  city?: string | null;
 }
 export interface Say {
   key: ReplyKey;
@@ -57,7 +63,9 @@ export function decide(prev: State, r: Reading, f: Facts): Decision {
   // 1. Rules that apply at any point
   if (intent === 'stop') return { state: { ...s, stage: 'stopped', ask: null, draft: null }, say: [{ key: 'stopped' }], write: { action: 'opt_out', body: {} } };
   if (intent === 'abuse') return { state: s.stage === 'done' ? s : { ...s, stage: 'closed', ask: null, draft: null }, say: [{ key: 'abuse_close' }] };
-  if (s.stage === 'ops') return { state: s, say: [{ key: 'ops_wait' }] };
+  if (s.stage === 'ops') return { state: s, say: s.wrongNumber ? [] : [{ key: 'ops_wait' }] };
+  if (intent === 'wrong_number') return { ...handover({ ...s, wrongNumber: true }, 'Wrong number. Do not message this phone'), say: [{ key: 'wrong_number' }] };
+  if (intent === 'promise' && (s.haggles = (s.haggles ?? 0) + 1) >= 2) return { ...handover(s, 'Asked for a discount or refund twice'), say: [{ key: 'no_promise_short' }, { key: 'ops_handover' }] };
   if (intent === 'human') return handover(s, 'Customer asked for a person');
   if (intent === 'delivered') return handover(s, 'Customer says they already have the parcel');
 
@@ -87,7 +95,8 @@ function step(s: State, intent: Intent, r: Reading, f: Facts): Decision {
   const gaveTime = !!(r.date || slot);
 
   // Address details, whenever they arrive
-  if (gaveAddress && f.allowed.includes('address') && intent !== 'return' && intent !== 'not_ordered') {
+  if ((gaveAddress || intent === 'address') && !f.allowed.includes('address')) return handover(s, 'Address changes are not enabled for this brand');
+  if (gaveAddress && intent !== 'return' && intent !== 'not_ordered') {
     if (gaveTime) s.wish = { ...s.wish, ...when };
     const base = draft?.action === 'address' ? draft : { action: 'address' as const };
     s.draft = { ...base, ...(a.line1 ? { line1: a.line1 } : {}), ...(a.landmark !== undefined ? { landmark: a.landmark } : {}), ...(a.pincode ? { pincode: a.pincode } : {}) };
@@ -95,14 +104,25 @@ function step(s: State, intent: Intent, r: Reading, f: Facts): Decision {
       delete s.draft.pincode;
       return ask(s, 'pincode', { key: 'pin_unserviceable', pincode: a.pincode });
     }
+    if (a.pincode && f.city === null) return handover(s, 'New pincode is in another region. Check the city with the customer');
+    if (a.pincode && f.city) s.draft.city = f.city;
     if (a.badPincode) return ask(s, 'pincode', { key: 'bad_pincode', pincode: a.badPincode });
     return nextForAddress(s);
   }
 
   // We read the details back and are waiting for yes or no
   if (s.stage === 'confirm' && draft) {
-    const insists = (draft.action === 'rto' && (intent === 'return' || intent === 'not_ordered')) || (draft.action === 'prepaid' && intent === 'prepaid');
-    if (intent === 'yes' || insists) return write(s, draft);
+    // Repeating "cancel it" counts as a yes, but only when our own word lists agree. "No, don't cancel it" never does.
+    const insists = !!r.sure && ((draft.action === 'rto' && (intent === 'return' || intent === 'not_ordered')) || (draft.action === 'prepaid' && intent === 'prepaid'));
+    const agrees = intent === 'yes' || insists || (draft.action === 'address' && intent === 'address_ok');
+    const changed = draft.action === 'reattempt' && ((r.date && r.date !== draft.date) || (r.slot && r.slot !== 'any' && slot !== draft.slot));
+    if (agrees && !changed) {
+      if (r.asksPromise) return { state: s, say: [lastQuestion(s)] }; // decide() puts our "no" first, and then they can choose
+      // A return cannot be undone, so an unclear yes is asked again.
+      if (draft.action === 'rto' && r.sure === false) return repeat(s, 'not_understood', true);
+      if (gaveTime && draft.action !== 'reattempt') s.wish = { ...s.wish, ...when };
+      return write(s, draft);
+    }
     if (intent === 'no' && !gaveTime) {
       if (draft.action === 'reattempt') return ask({ ...s, draft: { action: 'reattempt' } }, 'day', { key: 'ask_day' });
       if (draft.action === 'address') return ask({ ...s, draft: { action: 'address' } }, 'line1', { key: 'ask_line1' });
@@ -111,7 +131,13 @@ function step(s: State, intent: Intent, r: Reading, f: Facts): Decision {
     }
   }
 
+  // "Not tomorrow evening": they took back the day we had, so we ask for another.
+  if (intent === 'reschedule' && !gaveTime && draft?.action === 'reattempt' && draft.date) return ask({ ...s, draft: { action: 'reattempt' }, wish: null }, 'day', { key: 'ask_day' });
+
   switch (intent) {
+    case 'address_ok': // the courier's mistake, not the customer's, so go straight to a new visit
+      if (draft?.action === 'address') s.draft = null;
+      return nextForReattempt(s, when);
     case 'return':
     case 'not_ordered':
       if (!f.allowed.includes('rto')) return handover(s, 'Return needs approval for this brand');
@@ -129,14 +155,18 @@ function step(s: State, intent: Intent, r: Reading, f: Facts): Decision {
       return repeat(s, 'no_promise');
     case 'off_topic':
       return repeat(s, 'redirect');
-    case 'question':
-      return repeat(s, 'order_info');
+    case 'question': {
+      const d = repeat(s, 'order_info');
+      d.say.splice(1, 0, { key: 'where_now' });
+      return d;
+    }
   }
 
   const positive = intent === 'yes' || intent === 'wants_it';
   if (gaveTime || intent === 'reschedule' || positive) {
     // The courier could not find the address, so a new slot alone would fail again. Ask once; accept the slot if they insist.
     if (f.reason === 'ADDRESS_ISSUE' && !s.done.includes('address') && draft?.action !== 'reattempt' && !s.wish) {
+      if (!f.allowed.includes('address')) return handover(s, 'Address changes are not enabled for this brand');
       s.wish = when;
       return ask({ ...s, draft: { action: 'address' } }, 'line1', { key: 'open_address' });
     }
@@ -189,7 +219,7 @@ function write(s: State, draft: Draft): Decision {
 
 /** Called only after the TMS has confirmed the write. */
 export function afterWrite(prev: State, action: Action): Decision {
-  const s: State = { ...structuredClone(prev), done: [...prev.done, action], stage: 'done', ask: null, draft: null, misses: 0 };
+  const s: State = { ...structuredClone(prev), done: [...prev.done.filter((x) => x !== action), action], stage: 'done', ask: null, draft: null, misses: 0 };
   if (action === 'opt_out') return { state: { ...s, stage: 'stopped' }, say: [] };
   if (action === 'reattempt') {
     const d = prev.draft as Extract<Draft, { action: 'reattempt' }>;

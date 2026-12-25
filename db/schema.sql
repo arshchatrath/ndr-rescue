@@ -51,7 +51,6 @@ create table if not exists conversations (
   busy_until timestamptz,
   foreign key (tenant_id, awb) references shipments(tenant_id, awb)
 );
-create unique index if not exists one_live_conversation on conversations (tenant_id, awb) where source = 'live';
 create index if not exists conversations_recent on conversations (started_at desc);
 create table if not exists messages (
   id bigserial primary key,
@@ -115,3 +114,10 @@ create index if not exists rate_hits_bucket on rate_hits (bucket, at);
 -- Voice call after an unanswered reminder: ringing, answered, missed or ended.
 alter table conversations add column if not exists call text check (call in ('ringing', 'answered', 'missed', 'ended'));
 alter table conversations add column if not exists call_at timestamptz;
+-- A parcel can fail twice. Each failure gets its own chat.
+alter table conversations add column if not exists ndr_id text;
+update conversations c set ndr_id = s.ndr_id from shipments s where c.ndr_id is null and s.tenant_id = c.tenant_id and s.awb = c.awb;
+drop index if exists one_live_conversation;
+create unique index if not exists one_live_conversation_per_failure on conversations (tenant_id, awb, ndr_id) where source = 'live';
+-- How many times this write was changed. It is part of the key, so that a corrected address is a new write to the TMS.
+alter table tms_writes add column if not exists rev int not null default 0;

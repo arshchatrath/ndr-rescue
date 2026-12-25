@@ -41,6 +41,20 @@ test('no address, phone or name reaches the AI or the logs, and chats still work
     assert.ok(!all.includes(secret), `leaked ${secret}`);
 });
 
+test('building names, landlines and other people are hidden, and our own read-back never goes out', async () => {
+  for (const [text, secrets] of [
+    ['I stay at B 12 Lotus Pride, Andheri East', ['Lotus Pride', 'Andheri']], ['B-1204 Oberoi Splendor', ['1204', 'Oberoi']], ['My name is Ramesh Gupta', ['Ramesh', 'Gupta']],
+    ['call me on 022 2345 6789', ['2345', '6789']], ['give it to Suresh, he is home', ['Suresh']], ['मेरा नाम रमेश है', ['रमेश']],
+  ]) for (const secret of secrets) assert.ok(!mask(text).includes(secret), `${secret} in ${mask(text)}`);
+  for (const text of ['give me 10 percent off', 'come at 5 tomorrow', '25-12-2026 morning', 'this is wrong', 'I am not home', 'call me tomorrow', 'deliver on 24 December, evening']) assert.equal(mask(text), text);
+  sent.length = 0;
+  const c = await lab.start({ reason_code: 'ADDRESS_ISSUE' });
+  await c.say('Flat 11, Orchid Towers, Sector 9, near Tulip Bakery, 560038');
+  await c.say('hmm let me think about whether that is right');
+  assert.ok(sent.length, 'the AI was called');
+  for (const secret of ['Orchid', 'Tulip', '560038']) assert.ok(!sent.join().includes(secret), secret);
+});
+
 test('mask keeps the meaning', () => {
   assert.equal(mask('tomorrow evening is fine'), 'tomorrow evening is fine');
   assert.equal(mask('call 9876543210'), 'call [PHONE]');

@@ -14,7 +14,7 @@ export const logEvent = (tenantId: string, awb: string, kind: string, detail = '
 
 export function describe(action: Action, body: Record<string, any>) {
   if (action === 'reattempt') return `Re-attempt ${body.date} ${body.slot}`;
-  if (action === 'address') return `Address updated, pincode ${body.pincode}`;
+  if (action === 'address') return `Address updated, ${body.city ?? ''} ${body.pincode}`;
   if (action === 'prepaid') return 'Switched to prepaid, TMS sends the link';
   if (action === 'rto') return `Return confirmed: ${body.reason}`;
   return 'Opted out of messages';
@@ -24,6 +24,7 @@ export function describe(action: Action, body: Record<string, any>) {
  * Writes one outcome to the TMS exactly once.
  * 1. Save the intent first. The unique row means two servers can never both start a booking.
  * 2. Send it with a key made from the NDR and the content, so every retry carries the same key.
+ *    An address may be corrected again later. Each correction gets a new number in its key, or the TMS would replay the old answer.
  * 3. If we run out of time the row stays pending and the background tick finishes it with that key.
  */
 export async function writeOnce(
@@ -34,17 +35,19 @@ export async function writeOnce(
   const idem = `${s.ndr_id}:${action}:${digest(body)}`;
   const claimed = await one(
     `insert into tms_writes (tenant_id, awb, ndr_id, conversation_id, grp, action, body, idem_key) values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)
-     on conflict (tenant_id, ndr_id, grp) do update set action = excluded.action, body = excluded.body, idem_key = excluded.idem_key, status = 'pending', error = null
-       where tms_writes.status = 'rejected'
-     returning id`,
+     on conflict (tenant_id, ndr_id, grp) do update set action = excluded.action, body = excluded.body, status = 'pending', error = null, rev = tms_writes.rev + 1, idem_key = excluded.idem_key || ':' || (tms_writes.rev + 1)
+       where tms_writes.status = 'rejected' or (tms_writes.grp = 'address' and tms_writes.status = 'done' and tms_writes.body <> excluded.body)
+     returning idem_key`,
     [s.tenant_id, s.awb, s.ndr_id, conversationId, grp, action, JSON.stringify(body), idem],
   );
+  let sendKey: string = claimed?.idem_key;
   if (!claimed) {
     const old = await one('select idem_key, status from tms_writes where tenant_id = $1 and ndr_id = $2 and grp = $3', [s.tenant_id, s.ndr_id, grp]);
-    if (old?.idem_key !== idem) return { ok: false, why: 'conflict' };
+    if (!old || (old.idem_key !== idem && !old.idem_key.startsWith(`${idem}:`))) return { ok: false, why: 'conflict' };
+    sendKey = old.idem_key;
     if (old.status === 'done') return { ok: true };
   }
-  return send(s, action, body, idem, deadlineMs);
+  return send(s, action, body, sendKey, deadlineMs);
 }
 
 async function send(s: { tenant_id: string; awb: string; ndr_id: string }, action: Action, body: Record<string, unknown>, idem: string, deadlineMs?: number): Promise<WriteResult> {

@@ -28,6 +28,8 @@ intent, pick the one that would change what happens to the parcel:
 - abuse: only insults or anger, with nothing to act on. If there is a real request too, use that request
 - promise: asks for a discount, refund, cashback or free delivery and nothing else we can act on
 - delivered: says they already have the parcel
+- wrong_number: says this phone belongs to someone else, or they do not know the person named on the parcel
+- address_ok: says the address we have is already correct
 - human: wants to talk to a person
 - question: asks about the order, the amount, or who we are
 - off_topic: not about the delivery
@@ -35,10 +37,12 @@ intent, pick the one that would change what happens to the parcel:
 
 "Bewakoof" is a clothing brand here. On its own it is not an insult.
 language: hi is Devanagari script, hinglish is Hindi in Roman letters, ta is Tamil in either script.
-date: work it out from today's date, which you are given. Deliveries are in the future, so "kal" is tomorrow and "parso" is the day after tomorrow. If the customer rejects one day and gives another, use the one they want. Null if they give no day.
+date: work it out from today's date, which you are given. Deliveries are in the future, so "kal" is tomorrow, unless they are complaining about yesterday ("kal koi nahi aaya"), which gives no date, and "parso" is the day after tomorrow. If the customer rejects one day and gives another, use the one they want. If they only say when NOT to come, date and slot are null. Null if they give no day.
 slot: before 12 is morning, 12 to 4 pm is afternoon, later is evening. "any" if they say any time. Null if not said.
 asks_promise: true if they ask for a discount, refund, cashback or free delivery anywhere in the message.`;
 
+/** List price per million tokens, in and out. We use the free limits, so this is an estimate of what a paid pilot would cost. */
+export const PRICE: Record<string, [number, number]> = { 'openai/gpt-oss-120b': [0.15, 0.6], 'openai/gpt-oss-20b': [0.075, 0.3] };
 const DAILY_CAP_USD = Number(process.env.AI_DAILY_CAP_USD ?? 2);
 
 interface Reader { name: string; url: string; model: string; headers: Record<string, string>; effort: 'none' | 'low'; maxTokens: number; timeout: number }
@@ -120,16 +124,16 @@ export async function readWithAi(masked: string, ctx: ReadContext): Promise<Read
       console.error('ai_failed', r.model, status ?? (e as Error).name); // never the message itself
     }
     await q('insert into ai_calls (conversation_id, model, input_tokens, output_tokens, cost_usd, ms, ok) values ($1,$2,$3,$4,$5,$6,$7)',
-      [ctx.conversationId, `${r.name}/${r.model}`, a.input, a.output, 0, Date.now() - started, !!a.labels]);
-    const o = a.labels, named = datesIn(masked);
+      [ctx.conversationId, `${r.name}/${r.model}`, a.input, a.output, (a.input * (PRICE[r.model]?.[0] ?? 0) + a.output * (PRICE[r.model]?.[1] ?? 0)) / 1e6, Date.now() - started, !!a.labels]);
+    const o = a.labels, named = datesIn(masked), refused = datesIn(masked, true).filter((d) => !named.includes(d));
     return o && {
       intent: o.intent,
       // Script is a fact, so code decides it. The AI only separates English from Roman-script Hindi and Tamil.
       language: o.language === 'hi' || /[\u0900-\u097F\u0B80-\u0BFF]/.test(masked) ? findLanguage(masked) : o.language,
       // When the words name exactly one day, trust the calendar in code over the model's arithmetic.
       // If the message names several days, the model may only choose between them. A date on any other kind of message is made up.
-      date: findDate(masked) ?? (o.intent === 'reschedule' && isDate(o.date) && (!named.length || named.includes(o.date)) ? o.date : null),
-      slot: findSlot(masked) ?? o.slot,
+      date: findDate(masked) ?? (o.intent === 'reschedule' && isDate(o.date) && !refused.includes(o.date) && (!named.length || named.includes(o.date)) ? o.date : null),
+      slot: findSlot(masked) ?? (o.slot === findSlot(masked, true) ? null : o.slot),
       asksPromise: o.asks_promise,
     };
   }

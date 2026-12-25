@@ -222,6 +222,18 @@ export const REPLIES = {
     hi: 'मैं इसे हमारी टीम के एक सदस्य को दे रहा हूँ। वे आपको यहीं जवाब देंगे।',
     ta: 'இதை எங்கள் குழுவில் ஒருவரிடம் ஒப்படைக்கிறேன். அவர் இங்கேயே பதில் அளிப்பார்.',
   },
+  where_now: {
+    en: 'The last delivery attempt did not work, so your parcel is still with us.',
+    hinglish: 'Pichli delivery nahi ho payi, isliye aapka parcel abhi hamare paas hai.',
+    hi: 'पिछली डिलीवरी नहीं हो पाई, इसलिए आपका पार्सल अभी हमारे पास है।',
+    ta: 'கடந்த முறை டெலிவரி செய்ய முடியவில்லை, அதனால் உங்கள் பார்சல் இன்னும் எங்களிடம் உள்ளது.',
+  },
+  wrong_number: {
+    en: 'Sorry for the trouble. Please ignore our messages about this parcel. We will not send more to this number.',
+    hinglish: 'Takleef ke liye maaf kijiye. Is parcel ke messages ko ignore kar dijiye. Is number par aur message nahi aayenge.',
+    hi: 'तकलीफ़ के लिए माफ़ कीजिए। इस पार्सल के संदेशों को अनदेखा कर दीजिए। इस नंबर पर और संदेश नहीं आएँगे।',
+    ta: 'சிரமத்திற்கு மன்னிக்கவும். இந்தப் பார்சல் பற்றிய செய்திகளைப் பொருட்படுத்த வேண்டாம். இந்த எண்ணுக்கு இனி செய்தி வராது.',
+  },
   ops_wait: {
     en: 'Our team has your message and will reply here.',
     hinglish: 'Aapka message hamari team ko mil gaya hai, woh yahin reply karenge.',
@@ -412,4 +424,6 @@ export function render(key: ReplyKey, lang: Lang, vars: Record<string, string>, 
 
 const REFUSING = /(?:cannot|can'?t|unable|not able|no discount|nahi|नहीं|முடியாது|இல்லை)/iu;
 /** People can promise things too. Last year someone on the desk offered 10% off, so desk messages pass through this. */
-export const breaksPromiseRule = (text: string) => PROMISE.test(text) && !REFUSING.test(text);
+const OFFER = /\b(?:i|we)(?:'ll| will| can| shall| would| am going to| are going to)\b|\byou(?:'ll| will| can) (?:get|have)\b|\b(?:milega|milegi|denge|dunga|dungi|de do|kar denge)\b|मिलेगा|मिलेगी|देंगे|दूँगा|दूंगा|தருவோம்|தருகிறோம்|கிடைக்கும்/iu;
+export const breaksPromiseRule = (text: string) => text.split(/[.!?\n।]+/u).some((sentence) => PROMISE.test(sentence)
+  && (!REFUSING.test(sentence) || sentence.split(/[,;]|\s(?:but|lekin|par|पर|लेकिन|ஆனால்)\s/iu).some((part) => PROMISE.test(part) && OFFER.test(part) && !REFUSING.test(part))));

@@ -13,6 +13,8 @@ export const asciiDigits = (s: string) =>
   s.replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x966)).replace(/[௦-௯]/g, (c) => String(c.charCodeAt(0) - 0xbe6));
 
 const PHONE = /(?<!\d)(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g;
+// Landlines and any other long run of digits, but not a date.
+const LONG_NUMBER = /(?<![\d-])(?!\d{1,2}[-/ ]\d{1,2}[-/ ](?:20)?\d{2}(?!\d))(?!20\d\d-\d\d-\d\d)\+?\d(?:[\s-]?\d){6,}(?!\d)/g;
 const EMAIL_OR_UPI = /[\w.+-]+@[\w.-]+/g;
 const PIN_WORD = String.raw`(?:pin\s*code|pin|zip|पिन\s*कोड|पिन|பின்\s*கோடு|பின்கோட்|பின்|அஞ்சல்\s*குறியீடு)`;
 const JOIN = String.raw`\s*(?:number|no|is|hai|he|h|है|:|-|=)?\s*`;
@@ -21,6 +23,34 @@ const PIN_BAD_NAMED = new RegExp(`${PIN_WORD}${JOIN}(\\d{2,5}|\\d{7,9})(?!\\d)`,
 const PIN_BAD_BARE = /(?<![\d-])(\d{5}|\d{7})(?!\d)/;
 // Dates, times and prices, which are not house numbers.
 const NOT_PLACES = /\b20\d\d-\d\d-\d\d\b|(?:₹|\brs\.?)\s*\d+|\d+\s*(?:baje|bje|बजे|மணி|o'?clock|[ap]m\b|rs\b|rupees?|rupaye|रुपये|ரூபாய்)/giu;
+
+/** Numbers that belong to an order, a payment or an OTP. */
+const NOT_PINCODES = /\b(?:(?:otp|order|awb|tracking|invoice|bill|docket|ticket|ref\w*)\s*(?:no|num|number|id|code|#)?\s*(?:is|was|hai|:|#)?|(?:paid|pay|price|cost|amount|worth)\s*(?:is|was|of|:)?)\s*#?\d{3,}\b/giu;
+export const NAMES_PINCODE = new RegExp(PIN_WORD, 'iu');
+const NO_IDEA = /^\W*(?:(?:mujhe |mereko )?(?:nahi+n? pata|pata nahi+n?|nahi+n? malum|malum nahi+n?)|(?:i )?(?:don'?t|do not|dunno|dont) ?(?:know|remember)?|no idea|not sure|idk|(?:मुझे )?(?:नहीं पता|पता नहीं|नही पता|पता नही)|தெரியாது|தெரியல|theriyathu|theriyala)(?:\s+(?:hai|yaar|bhai|है))?\W*$/iu;
+
+// First three digits of the pincode, for the larger cities. The customer sees the city in the read-back before anything is saved.
+const CITY_OF: Record<string, string> = {
+  110: 'Delhi', 121: 'Faridabad', 122: 'Gurugram', 141: 'Ludhiana', 143: 'Amritsar', 160: 'Chandigarh', 208: 'Kanpur', 211: 'Prayagraj', 221: 'Varanasi',
+  226: 'Lucknow', 248: 'Dehradun', 250: 'Meerut', 282: 'Agra', 302: 'Jaipur', 313: 'Udaipur', 324: 'Kota', 342: 'Jodhpur', 360: 'Rajkot',
+  380: 'Ahmedabad', 390: 'Vadodara', 395: 'Surat', 400: 'Mumbai', 411: 'Pune', 422: 'Nashik', 440: 'Nagpur', 452: 'Indore', 462: 'Bhopal',
+  492: 'Raipur', 500: 'Hyderabad', 520: 'Vijayawada', 530: 'Visakhapatnam', 560: 'Bengaluru', 570: 'Mysuru', 575: 'Mangaluru', 600: 'Chennai', 605: 'Puducherry',
+  620: 'Tiruchirappalli', 625: 'Madurai', 636: 'Salem', 641: 'Coimbatore', 673: 'Kozhikode', 682: 'Kochi', 695: 'Thiruvananthapuram', 700: 'Kolkata', 751: 'Bhubaneswar',
+  781: 'Guwahati', 800: 'Patna', 831: 'Jamshedpur', 834: 'Ranchi',
+};
+/** The city for a new pincode. Null when it is far from the address on file and we cannot name it. */
+export function cityFor(pincode: string, onFile: { city: string; pincode?: string }): string | null {
+  const area = pincode.slice(0, 3), old = String(onFile.pincode ?? '');
+  if (old.startsWith(area)) return onFile.city;
+  return CITY_OF[area] ?? (old.startsWith(pincode.slice(0, 2)) ? onFile.city : null);
+}
+
+/** "The flat is 21 not 12": the line we know, with that number changed. */
+export function correctNumber(text: string, known?: string | null): string | null {
+  const m = asciiDigits(text).match(/(?<!\d)(\d{1,4}[a-z]?)\s*,?\s*(?:not|nahi+n?|instead of|नहीं)\s+(\d{1,4}[a-z]?)(?![\d])/iu);
+  const old = m && new RegExp(`(?<![\\p{L}\\d])${m[2]}(?![\\p{L}\\d])`, 'iu');
+  return old && known && old.test(known) ? known.replace(old, m[1]) : null;
+}
 
 export const PLACE = /(?<![\p{L}])(?:flat|house|plot|door|h\.?\s?no|building|bldg|apartments?|apts?|tower|floor|wing|block|villa|society|residency|enclave|heights|sector|phase|nagar|colony|street|road|marg|lane|gali|cross|main|layout|vihar|puram|extension|chowk|bazaa?r|मकान|फ्लैट|घर नंबर|गली|नगर|कॉलोनी|सेक्टर|रोड|मार्ग|தெரு|நகர்|சாலை|வீடு எண்|பிளாட்)(?![\p{L}])/iu;
 const TIMING = /(?<![\p{L}])(?:today|tomorrow|deliver\w*|send|come|bring|morning|afternoon|evening|aaj|kal|parso\w*|subah|dopahar|shaa?m|bhej\w*|aa ?jao|laao|please|thanks?|आज|कल|परसों|सुबह|दोपहर|शाम|भेज\p{L}*|இன்று|நாளை|காலை|மதியம்|மாலை|அனுப்பு\p{L}*)(?![\p{L}])/iu;
@@ -51,7 +81,8 @@ const tidy = (s: string) => s.replace(TAIL, '').replace(/^[\s,.:-]+/, '').trim()
  * `asked` is the part we just asked for; then the whole answer is taken as that part.
  */
 export function findAddress(input: string, asked: Asked = null): AddressParts {
-  let text = asciiDigits(input).replace(PHONE, ' ').replace(NOT_PLACES, ' ');
+  if (asked && NO_IDEA.test(input)) return asked === 'landmark' ? { landmark: '' } : {};
+  let text = asciiDigits(input).replace(PHONE, ' ').replace(NOT_PINCODES, ' ').replace(NOT_PLACES, ' ');
   const out: AddressParts = {};
 
   const good = text.match(PIN_GOOD);
@@ -111,20 +142,30 @@ export function findAddress(input: string, asked: Asked = null): AddressParts {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// "B 12 Lotus Pride", "B-1204 Oberoi Splendor", "1204 Oberoi Splendor". Capitals keep "a 10 percent" out.
+const FLAT = /(?<![\p{L}\d])(?:[A-Z]{1,2}[\s-]?\d{1,4}[A-Z]?|\p{L}{1,2}-\d{1,4})(?!\s*(?:am|pm)\b)[\s,]+\p{L}{3}|^\s*\d{1,5}[A-Za-z]?[,\s]+(?!(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Baje|Days?|Min|Hours?)\p{L}*)\p{Lu}\p{Ll}{2}/u;
+const SAYS_NAME = /((?:my name is|name is|name:|this is|mera naam|naam|मेरा नाम|नाम|என் பெயர்|பெயர்)\s+)(?!(?:not|the|my|wrong|galat|it|your|our|for|very|too|so)\b)[\p{L}\p{M}.]{2,}(?:\s+\p{Lu}[\p{L}\p{M}.]+|(?<=[\u0900-\u0dff]\S*)\s+[\p{L}\p{M}]+)*/giu;
+const NEAR_NAME = /(\b(?:I am|I'm|speaking to|ask for|call|contact|give (?:it )?to|hand (?:it )?(?:over )?to|main|mai)\s+)(?!(?:Dellivery|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Not|No|The)\b)\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+)*/gu;
+
 /** Hides personal details. Used on every message sent to the AI. */
 export function mask(input: string, known: { name?: string | null; address?: Record<string, any> | null } = {}): string {
-  let t = asciiDigits(input).replace(PHONE, '[PHONE]').replace(EMAIL_OR_UPI, '[CONTACT]');
+  let t = asciiDigits(input).replace(PHONE, '[PHONE]').replace(LONG_NUMBER, '[PHONE]').replace(EMAIL_OR_UPI, '[CONTACT]').replace(SAYS_NAME, '$1[NAME]').replace(NEAR_NAME, '$1[NAME]');
   for (const word of [known.address?.line1, known.address?.landmark, known.name, ...(known.name?.split(/\s+/) ?? [])]) {
     if (word && String(word).length > 2) t = t.replace(new RegExp(`(?<![\\p{L}])${escape(String(word))}(?![\\p{L}])`, 'giu'), word === known.name || known.name?.includes(word) ? '[NAME]' : '[ADDRESS]');
   }
   t = t.replace(new RegExp(PIN_GOOD, 'g'), '[PINCODE]');
   // Any clause that looks like a place is hidden whole. Losing a little meaning is better than leaking an address.
+  let inAddress = false;
   return t
     .split(/(?<=[,;.\n।])/u)
     .map((clause) => {
       const place = PLACE.test(clause) && /\d|(?:nagar|road|street|colony|sector|marg|layout|vihar|नगर|रोड|नगर|தெரு|நகர்)/iu.test(clause);
       const near = LANDMARK_NEAR.test(clause) || LANDMARK_AFTER.test(clause.trim()) || LANDMARK_AFTER_TA.test(clause.trim());
-      return place || near ? ` [ADDRESS]${clause.match(/[,;.\n।]$/)?.[0] ?? ''}` : clause;
+      // After a flat and a building come the area and the city: "B 12 Lotus Pride, Andheri East".
+      const area = inAddress && !TIMING.test(clause) && /^\s*\p{Lu}/u.test(clause) && clause.trim().split(/\s+/).length <= 4;
+      const hide = place || near || FLAT.test(clause) || area;
+      inAddress = hide && !/[.\n।]$/.test(clause);
+      return hide ? ` [ADDRESS]${clause.match(/[,;.\n।]$/)?.[0] ?? ''}` : clause;
     })
     .join('')
     .trim();

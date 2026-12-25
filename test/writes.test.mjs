@@ -20,7 +20,7 @@ test('a write that succeeds but loses its response is booked once', async () => 
   assert.deepEqual(lab.tms.ships.get(c.awb).next_attempt, { date: '2026-12-22', slot: 'evening' });
   const kinds = (await q('select kind from events where awb = $1 order by id', [c.awb])).map((e) => e.kind);
   assert.equal(kinds.filter((k) => k === 'tms_retry').length, 3);
-  assert.equal(kinds.at(-1), 'tms_write');
+  assert.deepEqual(kinds.slice(-2), ['tms_write', 'bot_message']);
 });
 
 test('two "yes" messages at the same moment still book once', async () => {
