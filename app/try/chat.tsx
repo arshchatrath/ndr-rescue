@@ -14,7 +14,7 @@ const HINTS: Record<string, string[]> = {
 };
 const PLAIN: Record<string, string> = { needs_human: 'Needs a person', with_human: 'With a person', waiting: 'Waiting for customer', fixed: 'Fix saved', returned: 'Returned', opted_out: 'Opted out', closed: 'Closed' };
 
-export function Try({ first, opening }: { first: string; opening: Record<string, Record<string, string>> }) {
+export function Try({ first, opening, resume }: { resume?: string; first: string; opening: Record<string, Record<string, string>> }) {
   const [reason, setReason] = useState(first), [language, setLanguage] = useState('en');
   const [chat, setChat] = useState<Detail | null>(null), [text, setText] = useState(''), [pending, setPending] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const id = chat?.id, onCall = chat?.call === 'ringing' || chat?.call === 'answered';
@@ -27,6 +27,11 @@ export function Try({ first, opening }: { first: string; opening: Record<string,
     const res = await fetch(`/api/try/${chatId}`).catch(() => null);
     if (res?.ok) setChat(await res.json());
   }, []);
+  // The link keeps the chat, so a reload on a phone does not lose it.
+  useEffect(() => { if (resume) load(resume); }, [resume, load]);
+  useEffect(() => {
+    if (id) history.replaceState(null, '', `/try?chat=${id}`);
+  }, [id]);
   useEffect(() => {
     if (!id) return;
     const t = setInterval(() => { if (!document.hidden && !talking) load(id); }, 4000);
@@ -74,7 +79,7 @@ export function Try({ first, opening }: { first: string; opening: Record<string,
         </>
       ) : (
         <>
-          <div className="head"><div><h1>You are the customer</h1><p className="muted">Write in any language, or mix them. If you go quiet for 2 minutes you get one reminder{chat.voice ? ', then a call' : ''}.</p></div><div className="row">{chat.voice && !onCall && !chat.shipment.next && !['stopped', 'closed'].includes(chat.stage) && chat.control === 'bot' && <button className="btn go" onClick={callMe}>Call me now</button>}<button className="btn quiet" onClick={() => { setChat(null); setError(''); }}>Start over</button></div></div>
+          <div className="head"><div><h1>You are the customer</h1><p className="muted">Write in any language, or mix them. If you go quiet for 2 minutes you get one reminder{chat.voice ? ', then a call' : ''}.</p></div><div className="row">{chat.voice && !onCall && !chat.shipment.next && !['stopped', 'closed'].includes(chat.stage) && chat.control === 'bot' && <button className="btn go" onClick={callMe}>Call me now</button>}<button className="btn quiet" onClick={() => { setChat(null); setError(''); history.replaceState(null, '', '/try'); }}>Start over</button></div></div>
           <div className="split">
             <div>{onCall && <Call key={rings} chat={chat} onChat={setChat} />}<section className="card chat" aria-label="Chat">
               <Messages list={chat.messages} pending={pending} />
