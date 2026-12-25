@@ -1,4 +1,4 @@
-import { announceSettled, addMessage, saveShipments, shipmentOf, speak, startConversation } from './agent.ts';
+import { announceSettled, addMessage, saveShipments, saveView, shipmentOf, speak, startConversation } from './agent.ts';
 import { endRinging, ring } from './call.ts';
 import { one, q } from './db.ts';
 import { Tms, TmsUnavailable, tenantFor } from './tms.ts';
@@ -20,6 +20,7 @@ export async function tick(budgetMs = 45_000) {
   if (!mine) return { skipped: 'already running' };
   const end = Date.now() + budgetMs;
   try {
+    await q(`delete from rate_hits where at < now() - interval '1 day'`);
     const settled = await settlePending(end);
     const pages = await syncNdrs(tenantId, mine.sync_page, end);
     const contacted = await contactFresh(tenantId, end);
@@ -45,7 +46,7 @@ async function settlePending(end: number) {
   for (const t of tenants) {
     for (const { row, result } of await finishPending(t.tenant_id, Math.min(15_000, end - Date.now()))) {
       n++;
-      if (result.ok && row.conversation_id) await announceSettled(row.conversation_id, row.action);
+      if (row.conversation_id) await announceSettled(row.conversation_id, row.action, result.ok ? undefined : result.why === 'rejected' ? result.code : 'unknown');
     }
   }
   return n;
@@ -53,7 +54,8 @@ async function settlePending(end: number) {
 
 /**
  * First run: walk every page, remembering where we stopped.
- * After that: read only the first and last page, because new failures can only be at one end.
+ * After that: read inwards from both ends, because new failures can only be at one end, and stop at a page with nothing new.
+ * If time runs out before that page, the next round walks every page again, so nothing is lost.
  */
 async function syncNdrs(tenantId: string, from: number, end: number) {
   const tms = new Tms(tenantId, { background: true, deadlineMs: Math.max(1_000, end - Date.now()) });
@@ -70,14 +72,19 @@ async function syncNdrs(tenantId: string, from: number, end: number) {
       }
       return pages;
     }
-    const first = await tms.ndrPage(1);
-    await saveShipments(tenantId, first.data);
+    const first = await tms.ndrPage(1), last = Math.ceil(first.total / PER_PAGE);
     pages++;
-    const last = Math.ceil(first.total / PER_PAGE);
-    if (last > 1) {
-      await saveShipments(tenantId, (await tms.ndrPage(last)).data);
+    let fresh = await saveShipments(tenantId, first.data), low = 1, cut = false;
+    while (fresh && low < last && !(cut = Date.now() > end - 8_000)) {
+      fresh = await saveShipments(tenantId, (await tms.ndrPage(++low)).data);
       pages++;
     }
+    for (let page = last; page > low && !cut; page--) {
+      if (Date.now() > end - 8_000) { cut = true; break; }
+      pages++;
+      if (!(await saveShipments(tenantId, (await tms.ndrPage(page)).data))) break;
+    }
+    if (cut) await q('update tenants set sync_page = 1 where id = $1', [tenantId]);
     await q('update tenants set synced_at = now() where id = $1', [tenantId]);
   } catch (e) {
     if (!(e instanceof TmsUnavailable)) throw e;
@@ -85,14 +92,29 @@ async function syncNdrs(tenantId: string, from: number, end: number) {
   return pages;
 }
 
+/** Asks the TMS, because someone may have settled the parcel since we last looked. Null means no answer. */
+async function stillWaiting(tenantId: string, awb: string, end = Date.now() + 10_000): Promise<boolean | null> {
+  try {
+    const view = await new Tms(tenantId, { background: true, deadlineMs: Math.max(1_000, end - Date.now()) }).shipment(awb);
+    await saveView(tenantId, view);
+    return view.status === 'NDR';
+  } catch (e) {
+    if (e instanceof TmsUnavailable) return null;
+    throw e;
+  }
+}
+
 async function contactFresh(tenantId: string, end: number) {
   const rows = await q(
     `select s.awb from shipments s where s.tenant_id = $1 and s.status = 'NDR' and s.attempted_at > now() - $2 * interval '1 hour'
-       and not exists (select 1 from conversations c where c.tenant_id = s.tenant_id and c.awb = s.awb)
+       and not exists (select 1 from conversations c where c.tenant_id = s.tenant_id and c.awb = s.awb and c.ndr_id = s.ndr_id)
      order by s.attempted_at desc limit 100`, [tenantId, FRESH_HOURS]);
   let n = 0;
   for (const r of rows) {
     if (Date.now() > end) break;
+    const waiting = await stillWaiting(tenantId, r.awb, end);
+    if (waiting === null) break; // the TMS is not answering, so the next round tries again
+    if (!waiting) continue;
     await startConversation(tenantId, r.awb, 'live');
     n++;
   }
@@ -103,8 +125,13 @@ async function contactFresh(tenantId: string, end: number) {
 export async function followUp(onlyId: string | null = null, remindMin = REMIND_AFTER_MIN, handMin = HAND_OVER_AFTER_MIN) {
   const waiting = `stage in ('open', 'confirm', 'done') and state->>'ask' is not null and control = 'bot' and last_bot_at > coalesce(last_customer_at, 'epoch')
     and ($1::text is null or id = $1) and (source in ('live', 'try') or id = $1)`;
-  const remind = await q(`update conversations set reminders = 1 where ${waiting} and reminders = 0 and last_bot_at < now() - $2 * interval '1 minute' returning id, tenant_id, awb, language, state`, [onlyId, remindMin]);
+  const remind = await q(`update conversations set reminders = 1 where ${waiting} and reminders = 0 and last_bot_at < now() - $2 * interval '1 minute' returning id, tenant_id, awb, language, state, source`, [onlyId, remindMin]);
   for (const c of remind) {
+    if (c.source === 'live' && !(c.state.done ?? []).length && (await stillWaiting(c.tenant_id, c.awb)) === false) {
+      await q(`update conversations set stage = 'closed', state = state || '{"stage":"closed","ask":null}' where id = $1`, [c.id]);
+      await logEvent(c.tenant_id, c.awb, 'closed', 'Already settled in the TMS, so no reminder was sent');
+      continue;
+    }
     await addMessage(c.id, 'bot', speak((await shipmentOf(c.tenant_id, c.awb))!, c.language, c.state, [{ key: 'reminder' }]));
     await logEvent(c.tenant_id, c.awb, 'reminder', 'One reminder sent');
   }
