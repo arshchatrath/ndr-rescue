@@ -13,12 +13,12 @@ export function BrandForm({ row }: { row: { brand: string; tone: string; actions
     const res = await fetch('/api/brands', { method: 'POST', body: JSON.stringify({ brand: row.brand, tone: d.get('tone'), actions: d.getAll('actions'), languages: d.getAll('languages') }) }).catch(() => null);
     setNote(res?.ok ? 'Saved' : 'Could not save. Please try again.');
   }
-  const checks = (name: string, all: string[][], on: string[], fixed: string) => <div className="checks">{all.map(([v, l]) => <label key={v}><input type="checkbox" name={name} value={v} defaultChecked={on.includes(v)} disabled={v === fixed} />{l}</label>)}</div>;
+  const checks = (title: string, name: string, all: string[][], on: string[], fixed: string) => <fieldset className="checks"><legend>{title}</legend>{all.map(([v, l]) => <label key={v}><input type="checkbox" name={name} value={v} defaultChecked={on.includes(v)} disabled={v === fixed} />{l}</label>)}</fieldset>;
   return (
-    <div className="tray"><form className="card pad gap" onSubmit={save} onChange={() => setNote('')}>
-      <div className="head"><h2>{row.brand}</h2><label className="row small muted">Tone<select name="tone" defaultValue={row.tone}><option value="friendly">Friendly</option><option value="formal">Formal</option></select></label></div>
-      {checks('actions', ACTIONS, row.actions, 'reattempt')}{checks('languages', LANGS, row.languages, 'en')}
-      <div className="row"><button className="btn quiet">Save</button><span className="small muted" role="status">{note}</span></div>
-    </form></div>
+    <form className="card pad gap" onSubmit={save} onChange={() => setNote('')}>
+      <div className="head"><h2>{row.brand}</h2><label className="row muted">Tone<select name="tone" defaultValue={row.tone}><option value="friendly">Friendly</option><option value="formal">Formal</option></select></label></div>
+      {checks('The bot may', 'actions', ACTIONS, row.actions, 'reattempt')}{checks('Languages', 'languages', LANGS, row.languages, 'en')}
+      <div className="row"><button className="btn">Save</button><span className="small muted" role="status">{note}</span></div>
+    </form>
   );
 }

@@ -98,8 +98,7 @@ export function Call({ chat, onChat }: { chat: Detail; onChat: (d: Detail) => vo
   }
 
   return (
-    <div className="tray phone" role="dialog" aria-label="Phone call">
-      <div className="card pad gap">
+    <div className="card pad gap phone" role="dialog" aria-label="Phone call">
         <div className="orb" data-phase={phase} style={{ '--level': level } as React.CSSProperties} aria-hidden />
         <div><h2>Dellivery</h2><p className="muted" role="status">{LABEL[phase]}</p></div>
         {caption && <p className="caption" aria-live="polite">{caption}</p>}
@@ -109,7 +108,6 @@ export function Call({ chat, onChat }: { chat: Detail; onChat: (d: Detail) => vo
             : <>{phase === 'listening' && <button className="btn quiet" onClick={() => stopNow.current()}>I have finished</button>}<button className="btn danger" onClick={hangUp}>Hang up</button></>}
         </div>
         {phase === 'ringing' && <p className="small muted">This is an automated voice. When you answer, what you say is sent to Gnani, our speech service, to be written down.</p>}
-      </div>
     </div>
   );
 }

@@ -28,24 +28,24 @@ export function Conversation({ id, labels }: { id: string; labels: { statuses: N
   const s = c.shipment, mine = c.control === 'human', settled = !!s.next || s.tms === 'RTO_CONFIRMED';
   return (
     <>
-      <div className="head"><div className="gap" style={{ gap: 6 }}><a href="/desk" className="small muted">Back to the desk</a><h1>{s.name}</h1><div className="row"><span className={`pill ${c.status}`}>{labels.statuses[c.status]}</span><span className="muted">{labels.reasons[s.reason]}, {labels.languages[c.language]}, {labels.sources[c.source].toLowerCase()}</span></div></div>
+      <div className="head"><div className="gap" style={{ gap: 8 }}><a href="/desk" className="small muted">Back to the desk</a><h1>{s.name}</h1><div className="row"><span className={`pill ${c.status}`}>{labels.statuses[c.status]}</span><span className="muted">{labels.reasons[s.reason]}, {labels.languages[c.language]}, {labels.sources[c.source].toLowerCase()}</span></div></div>
         {mine ? <button className="btn quiet" disabled={!!busy} onClick={() => act('handback')}>Hand back to the bot</button> : <button className="btn go" disabled={!!busy || c.stage === 'stopped'} onClick={() => act('takeover')}>Take over</button>}</div>
-      {c.humanReason && !mine && c.status === 'needs_human' && <p className="pill needs_human" style={{ width: 'fit-content', padding: '8px 14px' }}>{c.humanReason}</p>}
+      {c.humanReason && !mine && c.status === 'needs_human' && <p className="why">{c.humanReason}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="split">
-        <div className="tray"><section className="card chat flip" aria-label="Chat"><Messages list={c.messages} />
+        <section className="card chat flip" aria-label="Chat"><Messages list={c.messages} />
           {mine ? <form className="send" onSubmit={async (e) => { e.preventDefault(); if (await act('send', { text })) setText(''); }}><label className="sr" htmlFor="m">Reply to the customer</label><input id="m" value={text} onChange={(e) => setText(e.target.value)} placeholder="Reply to the customer" autoComplete="off" maxLength={1000} /><button className="btn go" disabled={!!busy || !text.trim()}>Send</button></form>
             : <p className="send muted small">{c.stage === 'stopped' ? 'This customer said STOP. Nobody can message them again.' : 'The bot is answering. Take over to reply yourself.'}</p>}
-        </section></div>
+        </section>
         <div className="stack">
-          {mine && c.stage !== 'stopped' && <div className="tray"><section className="card pad gap"><h2>Settle it</h2>
+          {mine && c.stage !== 'stopped' && <section className="card pad gap"><h2>Settle it</h2>
             {settled ? <p className="muted small">This parcel already has {s.next ? 'a booking' : 'a return'}. A second one would confuse the courier, so changes go through the TMS team.</p> : <>
               <form className="gap" onSubmit={(e) => { e.preventDefault(); act('book', Object.fromEntries(new FormData(e.currentTarget))); }}><div className="row"><label className="field">Day<select name="date">{dates().map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label><label className="field">Time<select name="slot" defaultValue="evening"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select></label></div><button className="btn" disabled={!!busy}>{busy === 'book' ? 'Saving in the TMS' : 'Book this delivery'}</button></form>
               <button className="btn danger" disabled={!!busy} onClick={() => act('return')}>{busy === 'return' ? 'Saving in the TMS' : 'Return to the brand'}</button></>}
-          </section></div>}
-          <div className="tray"><section className="card pad gap"><div className="head"><h2>Shipment</h2>{!reveal && <button className="tab" onClick={() => { act('reveal'); setReveal(true); }}>Show phone and address</button>}</div>
-            <dl className="facts"><dt>AWB</dt><dd className="mono">{s.awb}</dd><dt>Order</dt><dd>{s.items}, {s.brand}</dd><dt>Amount</dt><dd>Rs {s.amount}, {s.payment.replaceAll('_', ' ').toLowerCase()}</dd><dt>Courier note</dt><dd>{s.remark}</dd><dt>Next attempt</dt><dd>{s.next ? `${s.next.date}, ${s.next.slot}` : 'None'}</dd><dt>Phone</dt><dd>{s.phone}</dd><dt>Address</dt><dd>{s.address}</dd></dl></section></div>
-          <div className="tray"><section className="card pad gap"><h2>Timeline</h2><Timeline events={c.events} /></section></div>
+          </section>}
+          <section className="card pad gap"><div className="head"><h2>Shipment</h2>{!reveal && <button className="btn quiet slim" onClick={() => { act('reveal'); setReveal(true); }}>Show phone and address</button>}</div>
+            <dl className="facts"><dt>AWB</dt><dd className="mono">{s.awb}</dd><dt>Order</dt><dd>{s.items}, {s.brand}</dd><dt>Amount</dt><dd>Rs {s.amount}, {s.payment.replaceAll('_', ' ').toLowerCase()}</dd><dt>Courier note</dt><dd>{s.remark}</dd><dt>Next attempt</dt><dd>{s.next ? `${s.next.date}, ${s.next.slot}` : 'None'}</dd><dt>Phone</dt><dd>{s.phone}</dd><dt>Address</dt><dd>{s.address}</dd></dl></section>
+          <section className="card pad gap"><h2>Timeline</h2><Timeline events={c.events} /></section>
         </div>
       </div>
     </>

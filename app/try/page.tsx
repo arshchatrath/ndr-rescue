@@ -1,95 +1,11 @@
-'use client';
-import { useCallback, useEffect, useState } from 'react';
-import { Call } from './call';
-import { Messages, Timeline, type Detail } from '../thread';
+import { REPLIES, type ReplyKey } from '@/lib/replies';
+import { Nav } from '../nav';
+import { Try } from './chat';
 
-const REASONS = [['CUSTOMER_NOT_REACHABLE', 'Not reachable'], ['ADDRESS_ISSUE', 'Address problem'], ['COD_NOT_READY', 'Cash not ready'], ['CUSTOMER_REFUSED', 'Refused at the door'], ['FUTURE_DELIVERY_REQUESTED', 'Asked for later']];
-const LANGS = [['en', 'English'], ['hi', 'Hindi'], ['ta', 'Tamil'], ['', 'Not known']];
-const HINTS: Record<string, string[]> = {
-  CUSTOMER_NOT_REACHABLE: ['Come tomorrow evening', 'parso subah aa jao', 'நாளை மாலை வாருங்கள்', 'Next Sunday morning'],
-  ADDRESS_ISSUE: ['House 12, Lake Road, near City Bank, 400021', 'House 12, Lake Road, near City Bank, 40002'],
-  COD_NOT_READY: ['UPI link bhej do', 'Cash is ready, come tomorrow morning'],
-  CUSTOMER_REFUSED: ['I never ordered this', 'Give me 10% off and I will take it', 'अब नहीं चाहिए'],
-  FUTURE_DELIVERY_REQUESTED: ['Day after tomorrow, afternoon', 'कल शाम को'],
-};
-const PLAIN: Record<string, string> = { needs_human: 'Needs a person', with_human: 'With a person', waiting: 'Waiting for customer', fixed: 'Fix saved', returned: 'Returned', opted_out: 'Opted out', closed: 'Closed' };
+export const metadata = { title: 'Try as a customer' };
+const OPEN: Record<string, ReplyKey> = { CUSTOMER_NOT_REACHABLE: 'open_unreachable', ADDRESS_ISSUE: 'open_address', COD_NOT_READY: 'open_cod', CUSTOMER_REFUSED: 'open_refused', FUTURE_DELIVERY_REQUESTED: 'open_future' };
 
-export default function Try() {
-  const [reason, setReason] = useState(REASONS[0][0]), [language, setLanguage] = useState('en');
-  const [chat, setChat] = useState<Detail | null>(null), [text, setText] = useState(''), [pending, setPending] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const id = chat?.id, onCall = chat?.call === 'ringing' || chat?.call === 'answered';
-  const [ready, setReady] = useState(false); // a click before the page is live would only reload the form
-  useEffect(() => setReady(true), []);
-  const talking = chat?.call === 'answered'; // the call itself brings news then
-  const [rings, setRings] = useState(0);
-
-  const load = useCallback(async (chatId: string) => {
-    const res = await fetch(`/api/try/${chatId}`).catch(() => null);
-    if (res?.ok) setChat(await res.json());
-  }, []);
-  useEffect(() => {
-    if (!id) return;
-    const t = setInterval(() => { if (!document.hidden && !talking) load(id); }, 4000);
-    return () => clearInterval(t);
-  }, [id, load, talking]);
-
-  async function post(url: string, body: unknown) {
-    setError('');
-    const res = await fetch(url, { method: 'POST', body: JSON.stringify(body) }).catch(() => null);
-    const data = await res?.json().catch(() => null);
-    if (res?.ok) return data;
-    setError(data?.error ?? 'That did not go through. Please try again.');
-  }
-  async function start(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    const made = await post('/api/try', { reason, language });
-    if (made) await load(made.id);
-    setBusy(false);
-  }
-  async function callMe() {
-    const r = await post(`/api/try/${id}/call`, { do: 'ring' });
-    if (r) { setRings((n) => n + 1); setChat(r.chat); }
-  }
-  async function send(value: string) {
-    if (!value.trim() || pending || !id) return;
-    setPending(value); setText('');
-    const next = await post(`/api/try/${id}`, { text: value });
-    if (next) setChat(next); else setText(value);
-    setPending('');
-  }
-
-  return (
-    <main className="wrap">
-      <nav className="nav" aria-label="Main"><b>NDR Rescue</b><a href="/">Home</a><a href="/try" aria-current="page">Try as a customer</a><a href="/desk">Desk</a></nav>
-      {!chat ? (
-        <form className="gap" onSubmit={start} style={{ maxWidth: 760, gap: 20 }}>
-          <div className="gap" style={{ gap: 6 }}><h1>Why did the delivery fail?</h1><p className="muted">You play Asha, whose parcel did not arrive. We create a fresh test shipment in the sandbox for you.</p></div>
-          <div className="tray"><div className="card pad gap" style={{ gap: 24 }}>
-            <fieldset className="choice"><legend>Reason</legend>{REASONS.map(([v, l]) => <label key={v}><input type="radio" name="reason" checked={reason === v} onChange={() => setReason(v)} />{l}</label>)}</fieldset>
-            <fieldset className="choice"><legend>Language on file</legend>{LANGS.map(([v, l]) => <label key={v}><input type="radio" name="language" checked={language === v} onChange={() => setLanguage(v)} />{l}</label>)}</fieldset>
-            {error && <p className="error" role="alert">{error}</p>}
-            <div><button className="btn go" disabled={busy || !ready}>{busy ? 'Creating the shipment' : 'Start the chat'}</button></div>
-          </div></div>
-        </form>
-      ) : (
-        <>
-          <div className="head"><div><h1>You are the customer</h1><p className="muted">Write in any language, or mix them. If you go quiet for 2 minutes you get one reminder{chat.voice ? ', then a call' : ''}.</p></div><div className="row">{chat.voice && !onCall && !chat.shipment.next && !['stopped', 'closed'].includes(chat.stage) && chat.control === 'bot' && <button className="btn go" onClick={callMe}>Call me now</button>}<button className="btn quiet" onClick={() => { setChat(null); setError(''); }}>Start over</button></div></div>
-          <div className="split">
-            <div>{onCall && <Call key={rings} chat={chat} onChat={setChat} />}<div className="tray"><section className="card chat" aria-label="Chat">
-              <Messages list={chat.messages} pending={pending} />
-              {error && <p className="error" role="alert" style={{ margin: 12 }}>{error}</p>}
-              <div className="hints">{(chat.stage === 'confirm' ? ['Yes', 'No', 'STOP'] : chat.shipment.next || ['RTO_CONFIRMED'].includes(chat.shipment.tms) || ['stopped', 'ops'].includes(chat.stage) ? [] : chat.messages.length > 2 ? ['Tomorrow evening', 'STOP'] : [...HINTS[chat.shipment.reason], 'STOP']).map((h) => <button key={h} type="button" className="tab" disabled={!!pending} onClick={() => send(h)}>{h}</button>)}</div>
-              <form className="send" onSubmit={(e) => { e.preventDefault(); send(text); }}><label className="sr" htmlFor="m">Your message</label><input id="m" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message" autoComplete="off" maxLength={500} /><button className="btn go" disabled={!!pending || !text.trim()}>{pending ? 'Working' : 'Send'}</button></form>
-            </section></div></div>
-            <div className="tray"><section className="card pad gap" aria-label="What the desk sees" style={{ gap: 20 }}>
-              <div className="head"><h2>What the desk sees</h2><span className={`pill ${chat.status}`}>{PLAIN[chat.status]}</span></div>
-              <dl className="facts"><dt>Shipment</dt><dd className="mono">{chat.shipment.awb}</dd><dt>Status in the TMS</dt><dd>{chat.shipment.tms.replaceAll('_', ' ').toLowerCase()}</dd><dt>Next attempt</dt><dd>{chat.shipment.next ? `${chat.shipment.next.date}, ${chat.shipment.next.slot}` : 'None'}</dd><dt>Payment</dt><dd>{chat.shipment.payment.replaceAll('_', ' ').toLowerCase()}</dd></dl>
-              <Timeline events={chat.events} />
-            </section></div>
-          </div>
-        </>
-      )}
-    </main>
-  );
+export default async function Page({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
+  const { reason = '' } = await searchParams;
+  return <><Nav at="/try" /><Try first={Object.hasOwn(OPEN, reason) ? reason : 'CUSTOMER_NOT_REACHABLE'} opening={Object.fromEntries(Object.entries(OPEN).map(([k, key]) => [k, REPLIES[key]]))} /></>;
 }
