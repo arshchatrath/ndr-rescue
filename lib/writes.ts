@@ -47,12 +47,14 @@ export async function writeOnce(
     sendKey = old.idem_key;
     if (old.status === 'done') return { ok: true };
   }
-  return send(s, action, body, sendKey, deadlineMs);
+  // Only a visitor's chat on /try can ask for the drill, never a live parcel.
+  const drill = !!conversationId && !!(await one("select 1 as x from conversations where id = $1 and drill and source = 'try'", [conversationId]));
+  return send(s, action, body, sendKey, deadlineMs, drill);
 }
 
-async function send(s: { tenant_id: string; awb: string; ndr_id: string }, action: Action, body: Record<string, unknown>, idem: string, deadlineMs?: number): Promise<WriteResult> {
+async function send(s: { tenant_id: string; awb: string; ndr_id: string }, action: Action, body: Record<string, unknown>, idem: string, deadlineMs?: number, drill = false): Promise<WriteResult> {
   const note = (kind: string, detail: string) => logEvent(s.tenant_id, s.awb, kind, detail);
-  const tms = new Tms(s.tenant_id, { deadlineMs, onRetry: (d) => note('tms_retry', d) });
+  const tms = new Tms(s.tenant_id, { deadlineMs, loseReplies: drill ? 1 : 0, onRetry: (d) => note('tms_retry', d) });
   const settle = (status: string, error: string | null = null) =>
     one(`update tms_writes set status = $1, error = $2, done_at = now() where tenant_id = $3 and idem_key = $4 and status = 'pending' returning id`, [status, error, s.tenant_id, idem]);
   try {
@@ -61,6 +63,7 @@ async function send(s: { tenant_id: string; awb: string; ndr_id: string }, actio
     await q('update shipments set status = $3, next_attempt = $4::jsonb, address = $5::jsonb, payment_mode = $6, payment_link = $7, opted_out = $8 where tenant_id = $1 and awb = $2',
       [s.tenant_id, s.awb, view.status, JSON.stringify(view.next_attempt), JSON.stringify(view.address), view.payment_mode, view.payment_link ?? null, view.opted_out]);
     if (first) await note('tms_write', `${describe(action, body)}. Confirmed by TMS`);
+    if (drill) await prove(s, action, tms.sent);
     return { ok: true };
   } catch (e) {
     if (e instanceof TmsRejected) {
@@ -71,6 +74,19 @@ async function send(s: { tenant_id: string; awb: string; ndr_id: string }, actio
     if (!(e instanceof TmsUnavailable)) throw e;
     await note('tms_pending', 'TMS did not answer in time. Will retry with the same key');
     return { ok: false, why: 'pending' };
+  }
+}
+
+const TMS_EVENT: Partial<Record<Action, string>> = { reattempt: 'REATTEMPT_SCHEDULED', address: 'ADDRESS_UPDATED', rto: 'RTO_CONFIRMED' };
+/** After a drill, count in the TMS's own timeline. Our word for it would prove nothing. */
+async function prove(s: { tenant_id: string; awb: string }, action: Action, sent: number) {
+  const name = TMS_EVENT[action];
+  if (!name) return;
+  try {
+    const { timeline = [] } = (await new Tms(s.tenant_id, { deadlineMs: 20_000 }).shipment(s.awb)) as { timeline?: { event: string }[] };
+    await logEvent(s.tenant_id, s.awb, 'proof', `Sent ${sent} times with one key. The TMS timeline shows it ${timeline.filter((e) => e.event === name).length} time`);
+  } catch (e) {
+    if (!(e instanceof TmsUnavailable)) throw e; // the booking itself is safe, only the check could not be made
   }
 }
 

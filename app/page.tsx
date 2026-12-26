@@ -44,7 +44,19 @@ export default function Home() {
           <ul className="reasons">{REASONS.map(([code, name, key, saved, icon]) => <li key={code}><a href={`/try?reason=${code}`}><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={icon} /></svg>{name}</b><span className="muted">{REPLIES[key].en}</span><span><span className="small muted">Saved after a yes</span><br />{saved}</span><span className="try">Try it</span></a></li>)}</ul>
         </div></section>
 
-        <section className="band"><div className="wrap">
+        <section className="band"><div className="wrap twice">
+          <div><h2>Try to make it book twice</h2>
+            <p className="intro">Courier systems sometimes save a booking and then lose the answer. A bot that tries again sends two couriers. On the test page you can lose that answer yourself, on a real booking in the sandbox, and see what the courier system recorded.</p>
+            <a className="btn go" href="/try?drill=1">Break a booking</a></div>
+          <div className="card pad stack"><p className="muted">What you will see</p><ol className="line">
+            <li className="tms_write"><span>The customer says yes, and we send the booking</span></li>
+            <li className="tms_retry"><span>The courier system saves it, and its answer is lost</span></li>
+            <li className="tms_retry"><span>We send it again with the same key</span></li>
+            <li className="proof"><span>We read the courier system&apos;s own timeline</span></li></ol>
+            <div className="drill proved"><strong>1</strong><p><b>Saved once, sent 2 times.</b> The booking is also one row in our database, so two clicks or two servers cannot make a second one.</p></div></div>
+        </div></section>
+
+        <section className="band white"><div className="wrap">
           <h2>One desk for every parcel the bot cannot settle</h2>
           <p className="intro">A second request for money off, an unclear reply, a wrong number or silence goes to a person, with the whole chat and the reason. They can take over any chat, book the slot themselves, then hand it back.</p>
           <div className="card frame"><table className="rows"><caption>Example with invented customers</caption><thead><tr><th>Status</th><th>Customer</th><th>Why it failed</th><th>Language</th><th className="num">Last activity</th></tr></thead><tbody>
@@ -54,7 +66,7 @@ export default function Home() {
 
         <section className="close"><div className="wrap">
           <div className="two">
-            <div><h2>New test chats settled correctly</h2><p className="score" style={{ marginTop: 40 }}>116<small> of 130</small></p><p className="soft">Four sets of chats the bot had never seen, each scored once, before any fix was made for it. The bot kept improving between the sets. A chat counts only if the right change, and nothing else, reached the courier system. Without the AI, our rules alone settled 67.</p>
+            <div><h2>New test chats settled correctly</h2><p className="score" style={{ marginTop: 40 }}>37<small> of 40</small></p><p className="soft">Forty chats the bot had never seen, scored once on 27 December, before any fix was made for them. A chat counts only if the right change, and nothing else, reached the courier system. Without the AI, our rules alone settled 34.</p>
               <div className="row"><a className="btn gold" href="/try">Start a chat</a><a className="btn ghost" href="/desk">Open the desk</a></div></div>
             <ul className="never"><li>Nothing is saved until the customer says yes.</li><li>The AI only reads messages. Every reply is a sentence we wrote.</li><li>No discount, refund or free delivery is ever promised.</li><li>After STOP, every chat with that phone ends.</li></ul>
           </div>

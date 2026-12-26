@@ -14,6 +14,8 @@ export interface Reading {
   asksPromise: boolean;
   /** Our own word lists agree with the intent. Repeating "cancel it" at the yes-or-no step counts only then. */
   sure?: boolean;
+  /** The AI that read it. Not set when our own rules did. */
+  by?: string;
   /** Opens with a yes, and nothing after it changes that. */
   saysYes?: boolean;
 }

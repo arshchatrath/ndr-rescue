@@ -121,3 +121,5 @@ drop index if exists one_live_conversation;
 create unique index if not exists one_live_conversation_per_failure on conversations (tenant_id, awb, ndr_id) where source = 'live';
 -- How many times this write was changed. It is part of the key, so that a corrected address is a new write to the TMS.
 alter table tms_writes add column if not exists rev int not null default 0;
+-- The visitor on /try asked us to lose the next TMS answer.
+alter table conversations add column if not exists drill boolean not null default false;

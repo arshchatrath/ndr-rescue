@@ -17,6 +17,10 @@ export async function GET(_: Request, { params }: Ctx) {
 export async function POST(req: Request, { params }: Ctx) {
   const { id } = await params;
   const b = await bodyOf(req);
+  if (typeof b.drill === 'boolean') {
+    if (!(await one(`update conversations set drill = $2 where id = $1 and source = 'try' returning id`, [id, b.drill]))) return fail(404, 'No such chat');
+    return Response.json(await conversationDetail(id, false));
+  }
   const text = typeof b.text === 'string' ? b.text.trim().slice(0, 500) : '';
   if (!text) return fail(400, 'Write a message first');
   if (!(await isTry(id))) return fail(404, 'No such chat');

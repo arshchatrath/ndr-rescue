@@ -135,6 +135,7 @@ export async function readWithAi(masked: string, ctx: ReadContext): Promise<Read
       date: findDate(masked) ?? (o.intent === 'reschedule' && isDate(o.date) && !refused.includes(o.date) && (!named.length || named.includes(o.date)) ? o.date : null),
       slot: findSlot(masked) ?? (o.slot === findSlot(masked, true) ? null : o.slot),
       asksPromise: o.asks_promise,
+      by: { groq: 'Groq', gnani: 'Gnani', local: 'Our own model' }[r.name] ?? r.name,
     };
   }
 }

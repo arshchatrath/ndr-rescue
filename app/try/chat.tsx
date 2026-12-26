@@ -14,7 +14,9 @@ const HINTS: Record<string, string[]> = {
 };
 const PLAIN: Record<string, string> = { needs_human: 'Needs a person', with_human: 'With a person', waiting: 'Waiting for customer', fixed: 'Fix saved', returned: 'Returned', opted_out: 'Opted out', closed: 'Closed' };
 
-export function Try({ first, opening, resume }: { resume?: string; first: string; opening: Record<string, Record<string, string>> }) {
+const TMS: Record<string, string> = { NDR: 'Delivery failed', REATTEMPT_SCHEDULED: 'New visit booked', RTO_CONFIRMED: 'Going back to the seller', COD: 'Cash on delivery', PREPAID: 'Paid online', PREPAID_PENDING: 'Payment link sent' };
+
+export function Try({ first, opening, resume, drill }: { drill?: boolean; resume?: string; first: string; opening: Record<string, Record<string, string>> }) {
   const [reason, setReason] = useState(first), [language, setLanguage] = useState('en');
   const [chat, setChat] = useState<Detail | null>(null), [text, setText] = useState(''), [pending, setPending] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const id = chat?.id, onCall = chat?.call === 'ringing' || chat?.call === 'answered';
@@ -49,6 +51,7 @@ export function Try({ first, opening, resume }: { resume?: string; first: string
     e.preventDefault();
     setBusy(true);
     const made = await post('/api/try', { reason, language });
+    if (made && drill) await post(`/api/try/${made.id}`, { drill: true });
     if (made) await load(made.id);
     setBusy(false);
   }
@@ -89,12 +92,26 @@ export function Try({ first, opening, resume }: { resume?: string; first: string
             </section></div>
             <section className="card pad stack" aria-label="What the desk sees">
               <div className="head"><h2>What the desk sees</h2><span className={`pill ${chat.status}`}>{PLAIN[chat.status]}</span></div>
-              <dl className="facts"><dt>Shipment</dt><dd className="mono">{chat.shipment.awb}</dd><dt>Status in the TMS</dt><dd>{chat.shipment.tms.replaceAll('_', ' ').toLowerCase()}</dd><dt>Next attempt</dt><dd>{chat.shipment.next ? `${chat.shipment.next.date}, ${chat.shipment.next.slot}` : 'None'}</dd><dt>Payment</dt><dd>{chat.shipment.payment.replaceAll('_', ' ').toLowerCase()}</dd></dl>
+              <dl className="facts"><dt>Shipment</dt><dd className="mono">{chat.shipment.awb}</dd><dt>Status in the TMS</dt><dd>{TMS[chat.shipment.tms] ?? chat.shipment.tms.replaceAll('_', ' ').toLowerCase()}</dd><dt>Next attempt</dt><dd>{chat.shipment.next ? `${chat.shipment.next.date}, ${chat.shipment.next.slot}` : 'None'}</dd><dt>Payment</dt><dd>{TMS[chat.shipment.payment] ?? chat.shipment.payment.replaceAll('_', ' ').toLowerCase()}</dd></dl>
+              <Drill chat={chat} onArm={async (on) => { const next = await post(`/api/try/${id}`, { drill: on }); if (next) setChat(next); }} />
               <Timeline events={chat.events} />
             </section>
           </div>
         </>
       )}
     </main>
+  );
+}
+
+/** Lets the visitor lose a real TMS answer, then shows what the TMS itself recorded. */
+function Drill({ chat, onArm }: { chat: Detail; onArm: (on: boolean) => void }) {
+  const proof = chat.events.findLast((e) => e.kind === 'proof')?.detail.match(/Sent (\d+) times.* shows it (\d+) time/);
+  if (proof) return (
+    <div className="drill proved" role="status"><strong>{proof[2]}</strong><p><b>Saved {proof[2] === '1' ? 'once' : `${proof[2]} times`}, sent {proof[1]} times.</b> The first answer was thrown away, so we sent it again with the same key. The number is counted in the courier system&apos;s own timeline.</p></div>
+  );
+  if (chat.shipment.next || ['stopped', 'closed', 'ops'].includes(chat.stage) || chat.control === 'human') return null;
+  return (
+    <div className="drill"><p><b>{chat.drill ? 'The next answer will be lost.' : 'Try to make us book twice.'}</b> {chat.drill ? 'Agree a day and say yes. The courier system will save it, and we will throw its answer away.' : 'We can lose the courier system’s answer to your booking, as a bad network would.'}</p>
+      <button type="button" className="btn quiet" aria-pressed={chat.drill} onClick={() => onArm(!chat.drill)}>{chat.drill ? 'Switch off' : 'Lose the answer'}</button></div>
   );
 }

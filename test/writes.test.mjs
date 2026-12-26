@@ -61,3 +61,22 @@ test('when the TMS stays down, the customer is told the truth and the write fini
 test('a TMS write without an idempotency key is refused in code', async () => {
   await assert.rejects(new Tms(lab.tenant).call('POST', '/v1/shipments/x/rto', {}), /idempotency key/);
 });
+
+test('the drill on /try loses a real answer, books once and proves it from the TMS timeline', async () => {
+  const c = await lab.start();
+  await q('update conversations set drill = true where id = $1', [c.id]);
+  await c.say('tomorrow evening');
+  await c.say('yes');
+  assert.equal(c.writes().length, 1);
+  const proof = await one(`select detail from events where awb = $1 and kind = 'proof'`, [c.awb]);
+  assert.equal(proof.detail, 'Sent 2 times with one key. The TMS timeline shows it 1 time');
+});
+
+test('a live parcel can never be put through the drill', async () => {
+  const c = await lab.start({ source: 'live' });
+  await q('update conversations set drill = true where id = $1', [c.id]);
+  await c.say('tomorrow evening');
+  await c.say('yes');
+  assert.equal((await q(`select 1 from events where awb = $1 and kind in ('tms_retry', 'proof')`, [c.awb])).length, 0);
+  assert.equal(c.writes().length, 1);
+});

@@ -42,11 +42,15 @@ export interface CallOptions {
   background?: boolean;
   deadlineMs?: number;
   onRetry?: (note: string) => Promise<unknown>;
+  /** The drill on /try: throw away this many good answers to a write, as a broken network would. */
+  loseReplies?: number;
 }
 
 export class Tms {
   tenantId: string;
   opts: CallOptions;
+  /** How many times a write left this server. */
+  sent = 0;
   constructor(tenantId: string, opts: CallOptions = {}) {
     this.tenantId = tenantId;
     this.opts = opts;
@@ -74,6 +78,7 @@ export class Tms {
         continue;
       }
       let res: Response | undefined;
+      if (idemKey) this.sent++;
       try {
         res = await fetch(tmsUrl() + path, {
           method,
@@ -81,9 +86,14 @@ export class Tms {
           body: body ? JSON.stringify(body) : undefined,
           signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
         });
-        if (res.ok) return await res.json();
+        if (res.ok && !(idemKey && this.opts.loseReplies)) return await res.json();
       } catch {
         res = undefined; // timeout, dropped connection or a half-sent body: all mean "we do not know"
+      }
+      if (res?.ok) {
+        this.opts.loseReplies!--;
+        await this.opts.onRetry?.('Drill: the TMS saved it, and we threw its answer away');
+        res = undefined;
       }
       if (res?.status === 429) {
         const wait = Math.min(Number(res.headers.get('retry-after')) || 5, 60);

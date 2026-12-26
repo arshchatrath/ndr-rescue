@@ -162,6 +162,16 @@ export async function understand(text: string, state: State, s: Row, conversatio
   return { reading: ai ? { ...ai, sure: (ai.intent === rules.intent && !!rules.sure) || !doubtful(text) } : rules, address: {} };
 }
 
+/** For the timeline: who read the message, and as what. On /try the visitor also sees the masked words the AI was given. */
+function howRead(text: string, r: Reading, address: AddressParts, s: Row, source: Source): string {
+  const found = [r.date && formatDay(r.date, 'en'), r.slot === 'any' ? 'any time' : r.slot].filter(Boolean).join(', ');
+  const as = `"${MEANS[r.intent] ?? r.intent.replaceAll('_', ' ')}"${found ? `, ${found}` : ''}`;
+  if (Object.keys(address).length) return 'Our rules found an address. The AI was not asked';
+  if (!r.by) return `Our rules read it as ${as}`;
+  return `${r.by} read it as ${as}${source === 'try' ? `. It was shown: ${mask(text, { name: s.customer_name, address: s.address })}` : ''}`;
+}
+const MEANS: Partial<Record<Reading['intent'], string>> = { reschedule: 'choose a time', return: 'send it back', prepaid: 'pay online', wants_it: 'wants the parcel', promise: 'asks for money off', human: 'wants a person', address_ok: 'address is right', delivered: 'already has it' };
+
 /** Handles one customer message, and returns only when every TMS write it caused is settled. */
 export async function handleCustomer(conversationId: string, text: string): Promise<string[] | null> {
   const c = await lock(conversationId);
@@ -175,6 +185,7 @@ export async function handleCustomer(conversationId: string, text: string): Prom
     if (c.control === 'human' && !isStop(text)) return [];
 
     const { reading, address } = await understand(text, state, s, conversationId);
+    await logEvent(c.tenant_id, c.awb, 'read', howRead(text, reading, address, s, c.source));
     const brand = await brandOf(s.brand, c.source);
     const lang: Lang = reading.language && brand.languages.includes(reading.language) ? reading.language : c.language;
     let pincodeOk: boolean | null = null;

@@ -52,7 +52,7 @@ export async function conversationDetail(id: string, reveal: boolean) {
     q('select id, at, kind, detail from events where tenant_id = $1 and awb = $2 order by at, id', [c.tenant_id, c.awb]),
   ]);
   return {
-    id, status: c.status as Status, control: c.control, stage: c.stage, language: c.language, source: c.source, humanReason: c.human_reason, call: c.call, voice: voiceOn(),
+    id, status: c.status as Status, control: c.control, stage: c.stage, language: c.language, source: c.source, humanReason: c.human_reason, call: c.call, voice: voiceOn(), drill: c.drill,
     shipment: { awb: s!.awb, brand: s!.brand, reason: s!.reason_code, remark: s!.courier_remark, attempt: s!.attempt_no, amount: s!.cod_amount, payment: s!.payment_mode, tms: s!.status,
       next: s!.next_attempt, name: s!.customer_name, phone: reveal ? s!.phone : hidePhone(s!.phone), city: s!.address.city,
       address: reveal ? [s!.address.line1, s!.address.landmark, s!.address.city, s!.address.pincode].filter(Boolean).join(', ') : `Hidden, ${s!.address.city}`,
