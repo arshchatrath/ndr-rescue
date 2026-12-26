@@ -1,7 +1,6 @@
-# Background work: read new failures, contact customers, send reminders, finish pending writes.
+# A round of background work by hand. The regular rounds are the schedule in vercel.json: GitHub's own timer ran hours late.
 name: tick
 on:
-  schedule: [{ cron: '7,22,37,52 * * * *' }]
   workflow_dispatch:
 permissions: {}
 concurrency: tick

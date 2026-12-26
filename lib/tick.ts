@@ -31,7 +31,7 @@ export async function tick(budgetMs = 45_000) {
   }
 }
 
-/** The schedule on GitHub can run late, so an open desk also keeps things moving. At most one extra round every 15 minutes. */
+/** The scheduler can run late, so an open desk also keeps things moving. At most one extra round every 15 minutes. */
 export async function tickIfDue() {
   const key = process.env.TMS_API_KEY;
   if (!key) return;
