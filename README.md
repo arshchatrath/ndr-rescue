@@ -6,8 +6,19 @@ Built for the Dellivery pilot in India AI Open, Round 2.
 
 - **Live site:** https://ndr-rescue-neon.vercel.app
 - **Try it as a customer:** [/try](https://ndr-rescue-neon.vercel.app/try), no login needed
+- **Try to make it book twice:** [/try?drill=1](https://ndr-rescue-neon.vercel.app/try?drill=1)
 - **Desk login:** user `desk`. The sign-in page fills in the test password for you
 - **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md), [discovery note](docs/discovery.md), [what the TMS really does](docs/tms-behaviour.md)
+
+## See it in two minutes
+
+1. Open [/try?drill=1](https://ndr-rescue-neon.vercel.app/try?drill=1) and start a chat. It creates a real failed delivery in the TMS sandbox.
+2. Write `kal 2-4 pm aa jao`, or anything else, in any of the four languages. The timeline says who read the message, and when it was the AI, the masked words it was shown.
+3. Say yes. The TMS saves the booking and **we throw its answer away**. The bot sends it again with the same key.
+4. The page then counts the bookings in the TMS's own timeline. It should say 1.
+5. Sign in to the [desk](https://ndr-rescue-neon.vercel.app/desk), find that chat, and take it over.
+
+![The drill: sent twice, booked once](docs/drill.png)
 
 ## Run it locally
 
@@ -45,7 +56,7 @@ POST /api/eval/conversations/{id}/messages   {"text": "kal shaam ko aa jao"}
 |---|---|
 | New slot, address fix, prepaid switch, return, opt-out | Working |
 | Four languages, and switching between them | Working. Hindi and Tamil wording still needs a fluent reader |
-| No double booking after retries, lost replies or double clicks | Working, tested against a fake TMS that loses replies |
+| No double booking after retries, lost replies or double clicks | Working. Tested against a fake TMS that loses replies, and anyone can lose a real one on `/try` |
 | 30 calls a minute limit, shared by all servers | Working |
 | Desk: live list with search, takeover, booking, address correction, payment link, return, and a timeline with every bot reply | Working |
 | Metrics and brand settings | Working |
@@ -56,7 +67,7 @@ POST /api/eval/conversations/{id}/messages   {"text": "kal shaam ko aa jao"}
 | Own model server (`LOCAL_LLM_URL`) | Built, tested only against a fake model server |
 | Real WhatsApp messages | Not built. `/try` stands in for it |
 
-## Test results, 24 December 2026
+## Test results
 
 A chat counts as correct only if the right thing, and nothing else, was written to the TMS.
 
@@ -64,13 +75,16 @@ A chat counts as correct only if the right thing, and nothing else, was written 
 
 | Set | Rules only | With AI | Which AI |
 |---|---|---|---|
+| **Fifth blind set, 40 chats, 27 December** | **34 (85%)** | **37 (93%)** | Groq, then Gnani, as in the live app |
 | First blind set, 40 chats | 24 (60%) | 38 (95%) | Gnani Evon |
 | Second blind set, 30 chats | 15 (50%) | 28 (93%) | Gnani Evon |
 | Third blind set, 30 chats | 15 (50%) | 24 (80%) | Gnani Evon |
 | Fourth blind set, 30 chats | 13 (43%) | 26 (87%) | Groq gpt-oss-120b |
 | Fourth blind set, 30 chats | 13 (43%) | 25 (83%) | Groq gpt-oss-20b |
 
-The bot and the AI model changed between these sets, so 116 of 130 is a sum of four first tries and not one score for today's version.
+The first four sets are from 24 December, and the bot changed between them. The fifth was written on 27 December without looking at the rules, committed before any fix, and scored once. Its three AI misses were "first thing" read as afternoon, "land at noon, come once it's dark" booked for the afternoon, and "only the pincode is wrong", where the bot asked for the street again. The first two were read back to the customer before saving, but the test customer said yes. All three are fixed and are now tests, so the set is no longer blind.
+
+Looking for more messages like those, we found that "2-4 pm" was read as evening, because only the 4 pm was seen. That is fixed too.
 
 One Groq miss saved a wrong slot: "any time after 5" was booked for the afternoon after the customer said yes to it. That bug was in our rules and is fixed. In the live app a model that hits its limit hands over to the next one; these runs used one model at a time.
 
@@ -84,6 +98,7 @@ In the third set, two of the AI misses came from cut-off model answers and two f
 |---|---|
 | Client's sample chats | 300 of 300 |
 | Our own chats | 68 of 68 |
+| The five blind sets above, after the fixes | 167 of 170 |
 | Spoken chats, 40, said by seven computer voices and written down by speech to text | 37 of 40 |
 
 The spoken set first scored 30 of 40. Part of the gain is a fairer address check, not only better code. For spoken addresses we check the pincode, the house number and that a landmark was kept, because speech comes back in either script. The three spoken misses were misheard words. Nothing wrong was saved: the bot asked again. Computer voices in a quiet room are easier than real callers.
@@ -96,7 +111,7 @@ The "Simulated" chats on the desk are our own test messages with invented custom
 
 ## Background checks
 
-`POST /api/tick` looks for new failures, sends reminders and finishes late saves. GitHub Actions should call it every 15 minutes, but in practice its runs came hours apart. An open desk or a visitor on `/try` also starts a round when the last one is over 15 minutes old. The desk shows a red line when nothing has run for 20 minutes. For a pilot, point any outside scheduler at the same address every 5 minutes, with the header `Authorization: Bearer <CRON_SECRET>`.
+`POST /api/tick` looks for new failures, sends reminders and finishes late saves. Vercel's scheduler calls it every 15 minutes (`vercel.json`), and on the free plan a call can come up to 15 minutes late. We first used GitHub Actions, whose runs came hours apart. An open desk or a visitor on `/try` also starts a round when the last one is over 15 minutes old. The desk shows a red line when nothing has run for 20 minutes. For a pilot, a paid plan or any outside scheduler can call the same address every 5 minutes, with the header `Authorization: Bearer <CRON_SECRET>`.
 
 ## AI usage log
 

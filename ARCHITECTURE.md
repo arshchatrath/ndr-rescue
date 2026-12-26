@@ -53,6 +53,8 @@ A retry is only safe if the TMS can recognise it, and the TMS does not stop us f
 - **Our database.** `tms_writes` is unique on parcel and group. Booking and return share the group `final`, so only one can exist, even with two servers or two clicks.
 - **Their idempotency key.** It is built from the NDR id, the action and the content. Every retry sends the same key. If a customer corrects a saved address, the correction gets a number in its key, or the TMS would replay the old answer.
 
+**Anyone can test this.** On `/try`, "Lose the answer" sets a flag on that chat. `tms.ts` then throws away the first good answer to a write, so the normal retry runs with the same key. Afterwards `writes.ts` reads the shipment back and counts the bookings in the TMS's own timeline. The flag is ignored on live parcels, and a test checks that.
+
 If the TMS stays silent, the row stays `pending`, the customer is told we are still confirming, and the tick finishes it with the same key.
 
 ## Rate limit
@@ -68,7 +70,7 @@ Vercel runs many copies of the app, so a counter in memory would be wrong. The l
 | `conversations` | State, language, bot or human in control, outcome |
 | `messages` | What was said |
 | `tms_writes` | One row per outcome, with key and status |
-| `events` | The timeline. Rows are only added |
+| `events` | The timeline, including who read each message and as what. Rows are only added. The masked words the AI was shown are kept only for `/try` chats |
 | `opt_outs` | Hashed phone numbers |
 | `brand_config` | Tone, allowed actions, languages |
 | `ai_calls` | Tokens, cost and time. No message text |
@@ -82,7 +84,7 @@ Vercel runs many copies of the app, so a counter in memory would be wrong. The l
 | No change after booking | No double courier runs | A person handles the change |
 | Refreshing every few seconds instead of a live socket | Simple, works on free hosting | A few seconds of delay |
 | After the first full sync, reading inwards from both ends of the list until a page has nothing new | 2 calls on a quiet round instead of 40 | Assumes new failures appear at an end. If a round runs out of time, the next one walks every page |
-| GitHub Actions as the scheduler | Free | In practice runs came hours apart. An open desk or a visitor also starts one after 15 minutes, and the desk warns when nothing ran for 20. A pilot needs an outside scheduler |
+| Vercel's scheduler on the free plan | Nothing extra to run, and a lock keeps two rounds from overlapping | Every 15 minutes at best, and up to 15 minutes late. An open desk or a visitor also starts a round, and the desk warns when nothing ran for 20. A pilot needs a 5-minute schedule |
 
 ## Known limits
 
