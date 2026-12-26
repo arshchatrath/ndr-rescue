@@ -114,3 +114,10 @@ test('the desk cannot promise money, however it is worded', () => {
   for (const t of ['I cannot believe it, I will give you 10% off', 'We will refund you, no worries, nahi hoga problem', 'We will not charge you anything', 'I will give 10 percent off']) assert.ok(breaksPromiseRule(t), t);
   for (const t of ['Sorry, we cannot offer a discount, refund or free delivery', 'Refund nahi mil sakta']) assert.ok(!breaksPromiseRule(t), t);
 });
+
+test('when only the pincode is wrong, the street on file stands', async () => {
+  const c = await chat(["It's the pincode that's wrong, should be 400053", 'yes'], { reason_code: 'ADDRESS_ISSUE' });
+  assert.equal(c.writes.length, 1);
+  assert.equal(c.writes[0].body.pincode, '400053');
+  assert.ok(c.writes[0].body.line1);
+});

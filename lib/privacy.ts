@@ -27,6 +27,8 @@ const NOT_PLACES = /\b20\d\d-\d\d-\d\d\b|(?:₹|\brs\.?)\s*\d+|\d+\s*(?:baje|bje
 /** Numbers that belong to an order, a payment or an OTP. */
 const NOT_PINCODES = /\b(?:(?:otp|order|awb|tracking|invoice|bill|docket|ticket|ref\w*)\s*(?:no|num|number|id|code|#)?\s*(?:is|was|hai|:|#)?|(?:paid|pay|price|cost|amount|worth)\s*(?:is|was|of|:)?)\s*#?\d{3,}\b/giu;
 export const NAMES_PINCODE = new RegExp(PIN_WORD, 'iu');
+/** "Only the pincode is wrong": the street we have on file stands. */
+export const ONLY_PINCODE = new RegExp(`${PIN_WORD}(?![\\p{L}\\p{M}])[^,;\\n]{0,25}(?:wrong|incorrect|should|change|update|galat|गलत|தவற|தப்ப)|(?:wrong|incorrect|only|just|sirf|galat|गलत|सिर्फ)\\s+(?:the\\s+)?${PIN_WORD}(?![\\p{L}\\p{M}])`, 'iu');
 const NO_IDEA = /^\W*(?:(?:mujhe |mereko )?(?:nahi+n? pata|pata nahi+n?|nahi+n? malum|malum nahi+n?)|(?:i )?(?:don'?t|do not|dunno|dont) ?(?:know|remember)?|no idea|not sure|idk|(?:मुझे )?(?:नहीं पता|पता नहीं|नही पता|पता नही)|தெரியாது|தெரியல|theriyathu|theriyala)(?:\s+(?:hai|yaar|bhai|है))?\W*$/iu;
 
 // First three digits of the pincode, for the larger cities. The customer sees the city in the read-back before anything is saved.

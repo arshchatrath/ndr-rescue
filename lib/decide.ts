@@ -114,7 +114,8 @@ function step(s: State, intent: Intent, r: Reading, f: Facts): Decision {
   if (s.stage === 'confirm' && draft) {
     // Repeating "cancel it" counts as a yes, but only when our own word lists agree. "No, don't cancel it" never does.
     const insists = !!r.sure && ((draft.action === 'rto' && (intent === 'return' || intent === 'not_ordered')) || (draft.action === 'prepaid' && intent === 'prepaid'));
-    const agrees = intent === 'yes' || insists || (draft.action === 'address' && intent === 'address_ok');
+    // "Yes, send it" is a yes to a booking or a link. For a return it could mean the opposite.
+    const agrees = intent === 'yes' || insists || (intent === 'wants_it' && !!r.saysYes && draft.action !== 'rto') || (draft.action === 'address' && intent === 'address_ok');
     const changed = draft.action === 'reattempt' && ((r.date && r.date !== draft.date) || (r.slot && r.slot !== 'any' && slot !== draft.slot));
     if (agrees && !changed) {
       if (r.asksPromise) return { state: s, say: [lastQuestion(s)] }; // decide() puts our "no" first, and then they can choose

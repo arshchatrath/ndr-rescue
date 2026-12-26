@@ -4,7 +4,7 @@ import { SLOTS, checkSlot, formatDay, isDate, type Lang } from './clock.ts';
 import { hash } from './crypto.ts';
 import { one, q, type Row } from './db.ts';
 import { afterWrite, decide, handover, newState, openingFor, questionNow, type Decision, type Say, type State } from './decide.ts';
-import { cityFor, correctNumber, findAddress, mask, NAMES_PINCODE, PLACE, type AddressParts } from './privacy.ts';
+import { cityFor, correctNumber, findAddress, mask, NAMES_PINCODE, ONLY_PINCODE, PLACE, type AddressParts } from './privacy.ts';
 import { PAYMENT_NAME, REPLIES, SLOT_NAME, breaksPromiseRule, render } from './replies.ts';
 import { doubtful, isStop, plainAnswer, readWithRules, type Reading } from './rules.ts';
 import { Tms, TmsUnavailable, type ShipmentView } from './tms.ts';
@@ -139,6 +139,7 @@ export async function understand(text: string, state: State, s: Row, conversatio
   // "The flat is 21 not 12" changes one number of the address we know. "At 5 not 12" does not.
   const draft = state.draft?.action === 'address' ? state.draft : null, fixed = rules.date || rules.slot ? null : correctNumber(text, draft?.line1 ?? s.address.line1);
   if (fixed) Object.assign(address, { line1: fixed, landmark: address.landmark ?? draft?.landmark ?? s.address.landmark ?? '', pincode: address.pincode ?? draft?.pincode ?? s.address.pincode });
+  if (address.pincode && !address.line1 && !draft?.line1 && s.address.line1 && ONLY_PINCODE.test(text)) Object.assign(address, { line1: s.address.line1, landmark: address.landmark ?? s.address.landmark ?? '' });
   // A number and a word is not yet an address: "knock off 200 and I'll take it". Unasked, it also needs a place word, a landmark or a pincode.
   if (!askedForAddress && !draft && s.reason_code !== 'ADDRESS_ISSUE') {
     if (!NAMES_PINCODE.test(text) && !address.line1) delete address.badPincode; // "my order is 45678"
